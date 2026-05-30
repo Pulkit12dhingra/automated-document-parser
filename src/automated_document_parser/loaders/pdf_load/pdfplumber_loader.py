@@ -5,7 +5,6 @@ Reference: https://python.langchain.com/docs/integrations/document_loaders/pdfpl
 """
 
 import logging
-from typing import List
 
 from langchain_core.documents import Document
 
@@ -22,7 +21,7 @@ class PDFPlumberLoader(BasePDFLoader):
     No API key required - works locally.
     """
 
-    def load(self) -> List[Document]:
+    def load(self) -> list[Document]:
         """
         Load PDF using pdfplumber.
 

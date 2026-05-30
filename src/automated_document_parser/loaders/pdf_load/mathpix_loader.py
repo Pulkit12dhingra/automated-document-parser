@@ -6,7 +6,6 @@ Reference: https://python.langchain.com/docs/integrations/document_loaders/mathp
 
 import logging
 import os
-from typing import List
 
 from langchain_core.documents import Document
 
@@ -23,7 +22,7 @@ class MathpixPDFLoader(BasePDFLoader):
     Requires MATHPIX_API_KEY environment variable or mathpix_api_key in kwargs.
     """
 
-    def load(self) -> List[Document]:
+    def load(self) -> list[Document]:
         """
         Load PDF using Mathpix API.
 

@@ -1,59 +1,57 @@
-"""
-JSON file loader implementation.
-"""
+"""JSON loader with optional jq-based query support."""
 
-import logging
-from typing import List
+import json
 
 from langchain_core.documents import Document
 
 from .base import BaseFileLoader
 
-logger = logging.getLogger(__name__)
-
 
 class JSONFileLoader(BaseFileLoader):
-    """
-    JSON file loader.
+    """Load JSON using the standard library, with optional jq expressions."""
 
-    Uses LangChain's JSONLoader with jq schema support.
-    """
-
-    def load(self) -> List[Document]:
-        """
-        Load JSON file.
-
-        Returns:
-            List of LangChain Document objects
-
-        Raises:
-            ImportError: If langchain-community or jq is not installed
-        """
+    def load(self) -> list[Document]:
+        """Load JSON values selected by ``jq_schema`` as documents."""
         try:
-            from langchain_community.document_loaders import JSONLoader
+            with self.file_path.open(
+                encoding=self.kwargs.get("encoding", "utf-8")
+            ) as file:
+                data = json.load(file)
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise RuntimeError(
+                f"Failed to load JSON file {self.file_path}: {exc}"
+            ) from exc
 
-            jq_schema = self.kwargs.get("jq_schema", ".")
-            text_content = self.kwargs.get("text_content", False)
-            loader = JSONLoader(
-                str(self.file_path), jq_schema=jq_schema, text_content=text_content
-            )
-            return loader.load()
+        jq_schema = self.kwargs.get("jq_schema", ".")
+        text_content = self.kwargs.get("text_content", False)
+        if jq_schema == ".":
+            values = [data]
+        else:
+            try:
+                import jq
+            except ImportError as exc:
+                raise ImportError(
+                    "Custom jq_schema queries require the JSON extra. "
+                    "Install with: pip install 'automated-document-parser[json]'"
+                ) from exc
+            values = jq.compile(jq_schema).input_value(data).all()
 
-        except ImportError as e:
-            logger.error(f"Failed to import JSONLoader: {e}")
-            raise ImportError(
-                f"langchain-community and jq are required for JSON loading. {self.get_install_command()}"
+        documents = []
+        for value in values:
+            content = (
+                value
+                if text_content and isinstance(value, str)
+                else json.dumps(value, ensure_ascii=False, indent=2)
             )
-        except Exception as e:
-            logger.error(f"Error loading JSON file: {e}")
-            raise
+            documents.append(
+                Document(
+                    page_content=content,
+                    metadata={"source": str(self.file_path)},
+                )
+            )
+        return documents
 
     @staticmethod
     def get_install_command() -> str:
-        """
-        Return the command to install required dependencies.
-
-        Returns:
-            Installation command string
-        """
-        return "pip install langchain-community jq"
+        """Return the optional installation command for jq expressions."""
+        return "pip install 'automated-document-parser[json]'"

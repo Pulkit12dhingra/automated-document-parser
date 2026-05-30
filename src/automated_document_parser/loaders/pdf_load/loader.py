@@ -4,20 +4,19 @@ Main PDF loader with support for multiple backends.
 
 import logging
 from pathlib import Path
-from typing import List
 
 from langchain_core.documents import Document
 
 from .base import BasePDFLoader, PDFLoaderMethod
-from .pypdf_loader import PyPDFLoaderImpl
-from .unstructured_loader import UnstructuredPDFLoader
-from .textract_loader import AmazonTextractPDFLoader
 from .mathpix_loader import MathpixPDFLoader
-from .pdfplumber_loader import PDFPlumberLoader
-from .pypdfium2_loader import PyPDFium2Loader
-from .pymupdf_loader import PyMuPDFLoader
-from .pymupdf4llm_loader import PyMuPDF4LLMLoader
 from .opendataloader_loader import OpenDataLoaderPDFLoader
+from .pdfplumber_loader import PDFPlumberLoader
+from .pymupdf4llm_loader import PyMuPDF4LLMLoader
+from .pymupdf_loader import PyMuPDFLoader
+from .pypdf_loader import PyPDFLoaderImpl
+from .pypdfium2_loader import PyPDFium2Loader
+from .textract_loader import AmazonTextractPDFLoader
+from .unstructured_loader import UnstructuredPDFLoader
 
 logger = logging.getLogger(__name__)
 
@@ -58,18 +57,14 @@ class PDFLoader:
 
         Args:
             file_path: Path to PDF file or URL (for amazon_textract)
-            method: Loading method - 'pypdf' (default), 'unstructured', or 'amazon_textract'
-                   Can also be a custom string if loader_class is provided
+            method: Loading method such as ``pypdf``, ``unstructured`` or
+                ``amazon_textract``. Custom names are accepted with ``loader_class``.
             loader_class: Optional custom loader class inheriting from BasePDFLoader.
-                         If provided, this takes precedence over the method parameter.
-            **kwargs: Additional arguments passed to the specific loader
-                For amazon_textract:
-                    - client: boto3 Textract client (optional)
-                    - region_name: AWS region (default: 'us-east-2')
-                For unstructured:
-                    - api_key: Unstructured API key (or set UNSTRUCTURED_API_KEY env var)
-                For mathpix:
-                    - mathpix_api_key: Mathpix API key (or set MATHPIX_API_KEY env var)
+                When provided, it takes precedence over ``method``.
+            **kwargs: Backend-specific options. Textract accepts ``client`` and
+                ``region_name``; Unstructured accepts ``api_key``; Mathpix accepts
+                ``mathpix_api_key``. Credentials may also be supplied through the
+                corresponding environment variables.
 
         Raises:
             ValueError: If method is not supported and no loader_class is provided
@@ -114,7 +109,7 @@ class PDFLoader:
             self.loader_impl = loader_class(file_path, **kwargs)
             logger.info(f"Initialized PDFLoader with method: {method}")
 
-    def load(self) -> List[Document]:
+    def load(self) -> list[Document]:
         """
         Load PDF documents using the specified method or loader.
 
@@ -137,7 +132,7 @@ def load_pdf(
     method: PDFLoaderMethod | str = "pypdf",
     loader_class: type[BasePDFLoader] | None = None,
     **kwargs,
-) -> List[Document]:
+) -> list[Document]:
     """
     Convenience function to load a PDF document.
 

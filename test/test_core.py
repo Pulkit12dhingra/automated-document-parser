@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from automated_document_parser import DocumentParser
+from automated_document_parser import DocumentParser, DocumentProcessor, ParsedDocument
 
 
 @pytest.fixture
@@ -118,3 +118,40 @@ class TestDocumentParser:
 
         assert isinstance(documents, list)
         assert len(documents) > 0
+
+    def test_parse_text_file_with_non_utf8_encoding(self, parser, tmp_path):
+        """The encoding option is forwarded to text loaders."""
+        file_path = tmp_path / "latin1.txt"
+        file_path.write_bytes(
+            "caf\N{LATIN SMALL LETTER E WITH ACUTE}".encode("latin-1")
+        )
+
+        documents = parser.parse(file_path, encoding="latin-1")
+
+        assert documents[0].page_content == "café"
+
+    def test_parse_multiple_strict_reraises_errors(self, parser, temp_text_file):
+        """Strict batch parsing propagates the first parsing error."""
+        with pytest.raises(FileNotFoundError):
+            parser.parse_multiple([temp_text_file, "missing.txt"], strict=True)
+
+    def test_document_processor_returns_normalised_result(self, temp_text_file):
+        """DocumentProcessor returns content with source provenance."""
+        result = DocumentProcessor().process(temp_text_file)
+
+        assert isinstance(result, ParsedDocument)
+        assert result.source == str(Path(temp_text_file).resolve())
+        assert "Sample text content" in result.content
+        assert result.metadata["file_type"] == ".txt"
+        assert len(result.elements) == 1
+
+    def test_parsed_document_json_and_langchain_round_trip(self, temp_text_file):
+        """Normalised results can be serialised and adapted back to LangChain."""
+        result = DocumentProcessor().process(temp_text_file)
+
+        payload = result.to_json()
+        restored_documents = result.to_langchain_documents()
+
+        assert '"source"' in payload
+        assert len(restored_documents) == len(result.elements)
+        assert restored_documents[0].page_content == result.elements[0].text

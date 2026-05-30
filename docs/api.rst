@@ -6,6 +6,20 @@ This page contains the complete API reference for the Automated Document Parser 
 Core Module
 -----------
 
+.. autoclass:: automated_document_parser.processor.DocumentProcessor
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. autoclass:: automated_document_parser.models.ParsedDocument
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. autoclass:: automated_document_parser.models.DocumentElement
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: automated_document_parser.core
    :members:
    :undoc-members:

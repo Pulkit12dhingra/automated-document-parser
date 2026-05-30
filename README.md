@@ -19,9 +19,11 @@ A powerful and automated document parser built with LangChain for intelligent do
 - **Multiple PDF loading methods** - 9 different PDF loaders for various use cases
 - **Modular architecture** - Clean separation with `file_load/` and `pdf_load/` modules
 - **Support for multiple document formats**: PDF, TXT, CSV, JSON, DOCX, HTML, Markdown
-- Built on LangChain for seamless integration with RAG applications
-- Type-safe implementation with comprehensive error handling
-- Batch processing support for multiple documents
+- A normalised `ParsedDocument` model that preserves source metadata and page-level elements
+- A high-level `DocumentProcessor` API alongside the backwards-compatible `DocumentParser`
+- Configurable PDF backends and optional integrations for OCR, tables and AI workloads
+- Batch processing, explicit error handling and JSON serialisation
+- LangChain-compatible output for existing RAG applications
 
 ## Supported File Types
 
@@ -31,11 +33,11 @@ A powerful and automated document parser built with LangChain for intelligent do
 
 ### Structured Data
 - `.csv` - CSV files with encoding support
-- `.json` - JSON files with jq schema filtering
+- `.json` - JSON files (custom jq schema filtering available with the `[json]` extra)
 
 ### Documents
 - `.docx` - Microsoft Word documents
-- `.html` - HTML files
+- `.html` - HTML files (standard-library extraction; no HTML extra required)
 
 ### PDF Files (9 loading methods)
 - `pypdf` - Basic PDF text extraction (default, no extra dependencies)
@@ -50,6 +52,10 @@ A powerful and automated document parser built with LangChain for intelligent do
 
 ## Installation
 
+The core installation includes the standard parser and PDF backend without installing
+large model runtimes or vector databases. Optional integrations can be installed as
+needed.
+
 Install from PyPI:
 
 ```bash
@@ -62,6 +68,33 @@ Or using uv:
 uv add automated-document-parser
 ```
 
+Optional capabilities:
+
+```bash
+pip install "automated-document-parser[json]"          # jq-powered JSON queries
+pip install "automated-document-parser[pdf-tables]"    # PDF table extraction
+pip install "automated-document-parser[pdf-unstructured]" # OCR and layout-aware PDF parsing
+pip install "automated-document-parser[textract]"        # AWS Textract integration
+pip install "automated-document-parser[mathpix]"         # Mathpix PDF integration
+pip install "automated-document-parser[pymupdf]"         # PyMuPDF backend
+pip install "automated-document-parser[pymupdf4llm]"     # LLM-oriented PDF extraction
+pip install "automated-document-parser[pdfium]"          # PDFium backend
+pip install "automated-document-parser[opendataloader]"  # OpenDataLoader integration
+pip install "automated-document-parser[community]"      # LangChain community integrations
+pip install "automated-document-parser[all]"            # All optional integrations (large install)
+pip install "automated-document-parser[ai]"            # LLM and embedding integrations
+pip install "automated-document-parser[vector]"        # FAISS vector search
+pip install "automated-document-parser[docs]"          # Build the documentation
+pip install "automated-document-parser[dev]"            # Development and testing
+```
+
+The package supports Python 3.11 and newer. Install only the extras required by your
+workload; custom JSON jq expressions and advanced PDF backends require their corresponding extras.
+HTML, text, CSV and standard JSON parsing use built-in Python functionality.
+OCR and some PDF integrations may have additional system requirements or service credentials.
+The `[all]` extra installs heavyweight AI and document-processing dependencies; it is not
+recommended for lightweight deployments.
+
 ## Quick Start
 
 ### Basic Usage - Automatic File Type Detection
@@ -69,15 +102,22 @@ uv add automated-document-parser
 The primary feature is **automatic file type detection**. Just point to any supported file and the parser handles the rest:
 
 ```python
-from automated_document_parser import DocumentParser
+from automated_document_parser import DocumentParser, DocumentProcessor
 
-# Initialize the parser
+# Compatibility API: returns LangChain Document objects
 parser = DocumentParser()
 
+# Recommended API for new integrations: returns a normalised result
+processor = DocumentProcessor()
+result = processor.process("document.pdf")
+print(result.content)
+print(result.metadata)
+print(result.to_json())
+
 # Parse any single file - automatically detects type and uses the right loader
-documents = parser.parse("document.pdf")        # Auto-detects PDF
-documents = parser.parse("data.csv")            # Auto-detects CSV
-documents = parser.parse("notes.txt")           # Auto-detects text file
+documents = parser.parse("document.pdf")  # Auto-detects PDF
+documents = parser.parse("data.csv")  # Auto-detects CSV
+documents = parser.parse("notes.txt")  # Auto-detects text file
 
 # Parse multiple files of different types - all formats handled automatically
 file_paths = ["report.pdf", "data.csv", "notes.txt", "info.docx"]
@@ -106,7 +146,7 @@ file_paths = ["report1.pdf", "report2.pdf", "data.csv", "notes.txt"]
 all_docs = parser.parse_multiple(
     file_paths,
     pdf_loader_method="pdfplumber",  # All PDFs will use pdfplumber
-    encoding="utf-8"                  # All text files will use UTF-8 encoding
+    encoding="utf-8",  # All text files will use UTF-8 encoding
 )
 
 # Each file is automatically detected and loaded with the specified settings
@@ -139,8 +179,14 @@ automated_document_parser/
 │   │   ├── pdfplumber_loader.py
 │   │   └── ... (9 PDF loaders total)
 │   └── file_loaders.py     # Main orchestrator
-└── core.py                 # DocumentParser class
+├── core.py                 # Backwards-compatible DocumentParser API
+├── processor.py            # Recommended DocumentProcessor API
+└── models.py                # ParsedDocument and DocumentElement models
 ```
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## License
 

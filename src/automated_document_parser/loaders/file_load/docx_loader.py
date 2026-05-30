@@ -1,55 +1,45 @@
-"""
-DOCX file loader implementation.
-"""
+"""DOCX loader using python-docx."""
 
-import logging
-from typing import List
+from zipfile import BadZipFile
 
+from docx.opc.exceptions import PackageNotFoundError
 from langchain_core.documents import Document
 
 from .base import BaseFileLoader
 
-logger = logging.getLogger(__name__)
-
 
 class DOCXFileLoader(BaseFileLoader):
-    """
-    DOCX file loader for Microsoft Word documents.
+    """Extract paragraphs and tables from Microsoft Word documents."""
 
-    Uses LangChain's Docx2txtLoader.
-    """
+    def load(self) -> list[Document]:
+        """Extract paragraph text and table rows in document order by section."""
+        from docx import Document as WordDocument
 
-    def load(self) -> List[Document]:
-        """
-        Load DOCX file.
-
-        Returns:
-            List of LangChain Document objects
-
-        Raises:
-            ImportError: If langchain-community or docx2txt is not installed
-        """
         try:
-            from langchain_community.document_loaders import Docx2txtLoader
+            word_document = WordDocument(self.file_path)
+            sections = [
+                paragraph.text.strip()
+                for paragraph in word_document.paragraphs
+                if paragraph.text.strip()
+            ]
+            for table in word_document.tables:
+                rows = [
+                    " | ".join(cell.text.strip() for cell in row.cells)
+                    for row in table.rows
+                ]
+                if rows:
+                    sections.append("\n".join(rows))
+        except (OSError, ValueError, KeyError, BadZipFile, PackageNotFoundError) as exc:
+            raise RuntimeError(
+                f"Failed to load DOCX file {self.file_path}: {exc}"
+            ) from exc
 
-            loader = Docx2txtLoader(str(self.file_path))
-            return loader.load()
-
-        except ImportError as e:
-            logger.error(f"Failed to import Docx2txtLoader: {e}")
-            raise ImportError(
-                f"langchain-community and docx2txt are required for DOCX loading. {self.get_install_command()}"
-            )
-        except Exception as e:
-            logger.error(f"Error loading DOCX file: {e}")
-            raise
+        content = "\n\n".join(sections)
+        return [
+            Document(page_content=content, metadata={"source": str(self.file_path)})
+        ]
 
     @staticmethod
     def get_install_command() -> str:
-        """
-        Return the command to install required dependencies.
-
-        Returns:
-            Installation command string
-        """
-        return "pip install langchain-community docx2txt"
+        """Return the installation command for this loader."""
+        return "pip install python-docx"

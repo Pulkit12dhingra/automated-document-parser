@@ -2,10 +2,10 @@
 
 import logging
 from pathlib import Path
-from typing import List, Union
 
 from langchain_core.documents import Document
 
+from .config import SUPPORTED_EXTENSIONS
 from .loaders.file_loaders import FileLoader
 from .utils import get_file_info, is_supported_file
 
@@ -22,11 +22,15 @@ class DocumentParser:
 
     def __init__(self):
         """Initialize the DocumentParser."""
-        self.loaded_files: List[str] = []
+        self.loaded_files: list[str] = []
 
     def parse(
-        self, file_path: str | Path, pdf_loader_method: str = "pypdf", **kwargs
-    ) -> List[Document]:
+        self,
+        file_path: str | Path,
+        pdf_loader_method: str = "pypdf",
+        encoding: str = "utf-8",
+        **kwargs,
+    ) -> list[Document]:
         """
         Parse a document from file path.
 
@@ -35,7 +39,12 @@ class DocumentParser:
             pdf_loader_method: Method to use for PDF files (default: 'pypdf').
                 Options: 'pypdf', 'unstructured', 'amazon_textract', 'mathpix',
                 'pdfplumber', 'pypdfium2', 'pymupdf', 'pymupdf4llm', 'opendataloader'
-            **kwargs: Additional keyword arguments for the loader (e.g., encoding, api_key)
+            encoding: Encoding for text, CSV, HTML and JSON files (default: "utf-8").
+            jq_schema: Optional jq expression for selecting JSON values. Custom
+                expressions require the ``json`` extra; the default ``.`` does not.
+            text_content: Treat selected JSON strings as document text rather than
+                serialising them as JSON.
+            **kwargs: Additional backend-specific keyword arguments for PDF loading.
 
         Returns:
             List of LangChain Document objects
@@ -43,7 +52,8 @@ class DocumentParser:
         Raises:
             FileNotFoundError: If file doesn't exist
             ValueError: If file type is unsupported
-            RuntimeError: If parsing fails
+            ImportError: If an optional backend dependency is missing.
+            RuntimeError: If parsing fails.
 
         Example:
             >>> parser = DocumentParser()
@@ -59,10 +69,15 @@ class DocumentParser:
             path = Path(file_path)
             raise ValueError(
                 f"Unsupported file type: {path.suffix}. "
-                f"Supported types: .txt, .pdf, .csv, .json, .docx, .html, .md"
+                f"Supported types: {', '.join(sorted(SUPPORTED_EXTENSIONS))}"
             )
 
-        loader = FileLoader(file_path, pdf_loader_method=pdf_loader_method, **kwargs)
+        loader = FileLoader(
+            file_path,
+            pdf_loader_method=pdf_loader_method,
+            encoding=encoding,
+            **kwargs,
+        )
         documents = loader.load()
 
         # Track loaded files
@@ -84,10 +99,12 @@ class DocumentParser:
 
     def parse_multiple(
         self,
-        file_paths: List[Union[str, Path]],
+        file_paths: list[str | Path],
         pdf_loader_method: str = "pypdf",
+        encoding: str = "utf-8",
+        strict: bool = False,
         **kwargs,
-    ) -> dict[str, List[Document]]:
+    ) -> dict[str, list[Document]]:
         """
         Parse multiple documents with automatic file type detection.
 
@@ -96,7 +113,11 @@ class DocumentParser:
             pdf_loader_method: Method to use for PDF files (default: 'pypdf').
                 Options: 'pypdf', 'unstructured', 'amazon_textract', 'mathpix',
                 'pdfplumber', 'pypdfium2', 'pymupdf', 'pymupdf4llm', 'opendataloader'
-            **kwargs: Additional keyword arguments for loaders (e.g., encoding, api_key)
+            encoding: Encoding for text, CSV, HTML and JSON files (default: "utf-8").
+            strict: Re-raise the first error instead of recording an empty result.
+            jq_schema: Optional jq expression for selecting JSON values.
+            text_content: Treat selected JSON strings as document text.
+            **kwargs: Additional backend-specific keyword arguments for PDF loading.
 
         Returns:
             Dictionary mapping file paths to their loaded documents
@@ -116,15 +137,22 @@ class DocumentParser:
         results = {}
         for file_path in file_paths:
             try:
-                documents = self.parse(file_path, pdf_loader_method, **kwargs)
+                documents = self.parse(
+                    file_path,
+                    pdf_loader_method=pdf_loader_method,
+                    encoding=encoding,
+                    **kwargs,
+                )
                 results[str(file_path)] = documents
-            except Exception as e:
-                logger.error(f"Failed to parse {file_path}: {e}")
+            except Exception:
+                logger.exception("Failed to parse %s", file_path)
+                if strict:
+                    raise
                 results[str(file_path)] = []
 
         return results
 
-    def get_loaded_files(self) -> List[str]:
+    def get_loaded_files(self) -> list[str]:
         """
         Get list of successfully loaded files.
 
