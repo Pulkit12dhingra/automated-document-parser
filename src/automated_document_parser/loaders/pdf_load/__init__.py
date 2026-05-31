@@ -17,31 +17,28 @@ Users can also provide custom loader classes for additional flexibility.
 
 from .base import BasePDFLoader, PDFLoaderMethod
 from .loader import PDFLoader, load_pdf
+from .mathpix_loader import MathpixPDFLoader
+from .opendataloader_loader import OpenDataLoaderPDFLoader
+from .pdfplumber_loader import PDFPlumberLoader
+from .pymupdf4llm_loader import PyMuPDF4LLMLoader
+from .pymupdf_loader import PyMuPDFLoader
 from .pypdf_loader import PyPDFLoaderImpl
+from .pypdfium2_loader import PyPDFium2Loader
 from .textract_loader import AmazonTextractPDFLoader
 from .unstructured_loader import UnstructuredPDFLoader
-from .mathpix_loader import MathpixPDFLoader
-from .pdfplumber_loader import PDFPlumberLoader
-from .pypdfium2_loader import PyPDFium2Loader
-from .pymupdf_loader import PyMuPDFLoader
-from .pymupdf4llm_loader import PyMuPDF4LLMLoader
-from .opendataloader_loader import OpenDataLoaderPDFLoader
 
 __all__ = [
-    # Main API
-    "PDFLoader",
-    "load_pdf",
-    # Base classes and types
-    "BasePDFLoader",
-    "PDFLoaderMethod",
-    # Individual loader implementations (for advanced usage)
-    "PyPDFLoaderImpl",
-    "UnstructuredPDFLoader",
     "AmazonTextractPDFLoader",
+    "BasePDFLoader",
     "MathpixPDFLoader",
-    "PDFPlumberLoader",
-    "PyPDFium2Loader",
-    "PyMuPDFLoader",
-    "PyMuPDF4LLMLoader",
     "OpenDataLoaderPDFLoader",
+    "PDFLoader",
+    "PDFLoaderMethod",
+    "PDFPlumberLoader",
+    "PyMuPDF4LLMLoader",
+    "PyMuPDFLoader",
+    "PyPDFLoaderImpl",
+    "PyPDFium2Loader",
+    "UnstructuredPDFLoader",
+    "load_pdf",
 ]

@@ -12,18 +12,15 @@ from .file_loaders import FileLoader, load_document
 from .pdf_load import PDFLoader, PDFLoaderMethod, load_pdf
 
 __all__ = [
-    # Main loaders
+    "BaseFileLoader",
+    "CSVFileLoader",
+    "DOCXFileLoader",
     "FileLoader",
-    "load_document",
-    # PDF loaders
+    "HTMLFileLoader",
+    "JSONFileLoader",
     "PDFLoader",
     "PDFLoaderMethod",
-    "load_pdf",
-    # File loaders
-    "BaseFileLoader",
     "TextFileLoader",
-    "CSVFileLoader",
-    "JSONFileLoader",
-    "DOCXFileLoader",
-    "HTMLFileLoader",
+    "load_document",
+    "load_pdf",
 ]

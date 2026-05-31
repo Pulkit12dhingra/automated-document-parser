@@ -2,13 +2,12 @@
 
 import logging
 from pathlib import Path
-from typing import List
 
 from langchain_core.documents import Document
 
-from ..config import LOADER_CONFIG
 from ..utils import detect_file_type, validate_file_path
 from .file_load import (
+    BaseFileLoader,
     CSVFileLoader,
     DOCXFileLoader,
     HTMLFileLoader,
@@ -27,6 +26,9 @@ class FileLoader:
         self,
         file_path: str | Path,
         pdf_loader_method: PDFLoaderMethod = "pypdf",
+        encoding: str = "utf-8",
+        jq_schema: str = ".",
+        text_content: bool = False,
         **pdf_loader_kwargs,
     ):
         """
@@ -34,8 +36,11 @@ class FileLoader:
 
         Args:
             file_path: Path to the file to load
-            pdf_loader_method: Method to use for PDF loading ('pypdf', 'unstructured', 'amazon_textract')
-            **pdf_loader_kwargs: Additional keyword arguments for PDF loader (e.g., client, api_key)
+            pdf_loader_method: Method to use for PDF loading.
+            encoding: Text, CSV, HTML and JSON file encoding.
+            jq_schema: Optional jq expression for selecting JSON values.
+            text_content: Treat selected JSON strings as plain text.
+            **pdf_loader_kwargs: Additional keyword arguments for the selected PDF backend.
 
         Raises:
             FileNotFoundError: If file doesn't exist
@@ -44,6 +49,9 @@ class FileLoader:
         self.file_path = validate_file_path(file_path)
         self.file_type = detect_file_type(self.file_path)
         self.pdf_loader_method = pdf_loader_method
+        self.encoding = encoding
+        self.jq_schema = jq_schema
+        self.text_content = text_content
         self.pdf_loader_kwargs = pdf_loader_kwargs
 
         if self.file_type is None:
@@ -56,7 +64,7 @@ class FileLoader:
         if self.file_type == "pdf":
             logger.info(f"PDF loader method: {pdf_loader_method}")
 
-    def load(self) -> List[Document]:
+    def load(self) -> list[Document]:
         """
         Load documents from the file.
 
@@ -73,16 +81,22 @@ class FileLoader:
                 f"Successfully loaded {len(documents)} documents from {self.file_path}"
             )
             return documents
-        except Exception as e:
-            logger.error(f"Error loading file {self.file_path}: {e}")
-            raise RuntimeError(f"Failed to load file: {e}") from e
+        except (ImportError, ValueError, FileNotFoundError):
+            logger.exception("Unable to load file %s", self.file_path)
+            raise
+        except RuntimeError:
+            logger.exception("Loader failed for %s", self.file_path)
+            raise
+        except Exception as exc:
+            logger.exception("Unexpected error loading file %s", self.file_path)
+            raise RuntimeError(f"Failed to load file: {exc}") from exc
 
-    def _get_loader(self):
+    def _get_loader(self) -> BaseFileLoader | PDFLoader:
         """
-        Get appropriate LangChain loader based on file type.
+        Get the appropriate built-in or optional PDF backend for the file type.
 
         Returns:
-            LangChain document loader instance
+            A loader that returns LangChain Document objects.
         """
         # Special handling for PDF files with configurable method
         if self.file_type == "pdf":
@@ -94,17 +108,16 @@ class FileLoader:
 
         # Other file type loaders
         loaders = {
-            "text": lambda: TextFileLoader(
-                self.file_path, encoding=LOADER_CONFIG["text"]["encoding"]
-            ),
-            "csv": lambda: CSVFileLoader(
-                self.file_path, encoding=LOADER_CONFIG["csv"]["encoding"]
-            ),
+            "text": lambda: TextFileLoader(self.file_path, encoding=self.encoding),
+            "csv": lambda: CSVFileLoader(self.file_path, encoding=self.encoding),
             "json": lambda: JSONFileLoader(
-                self.file_path, jq_schema=".", text_content=False
+                self.file_path,
+                encoding=self.encoding,
+                jq_schema=self.jq_schema,
+                text_content=self.text_content,
             ),
             "docx": lambda: DOCXFileLoader(self.file_path),
-            "html": lambda: HTMLFileLoader(self.file_path),
+            "html": lambda: HTMLFileLoader(self.file_path, encoding=self.encoding),
         }
 
         if self.file_type not in loaders:
@@ -116,15 +129,21 @@ class FileLoader:
 def load_document(
     file_path: str | Path,
     pdf_loader_method: PDFLoaderMethod = "pypdf",
+    encoding: str = "utf-8",
+    jq_schema: str = ".",
+    text_content: bool = False,
     **pdf_loader_kwargs,
-) -> List[Document]:
+) -> list[Document]:
     """
     Convenience function to load a document from a file.
 
     Args:
         file_path: Path to the file
-        pdf_loader_method: Method to use for PDF loading ('pypdf', 'unstructured', 'amazon_textract')
-        **pdf_loader_kwargs: Additional keyword arguments for PDF loader
+        pdf_loader_method: Method to use for PDF loading.
+        encoding: Text, CSV, HTML and JSON file encoding.
+        jq_schema: Optional jq expression for selecting JSON values.
+        text_content: Treat selected JSON strings as plain text.
+        **pdf_loader_kwargs: Additional keyword arguments for the selected PDF backend.
 
     Returns:
         List of LangChain Document objects
@@ -149,6 +168,11 @@ def load_document(
         ... )
     """
     loader = FileLoader(
-        file_path, pdf_loader_method=pdf_loader_method, **pdf_loader_kwargs
+        file_path,
+        pdf_loader_method=pdf_loader_method,
+        encoding=encoding,
+        jq_schema=jq_schema,
+        text_content=text_content,
+        **pdf_loader_kwargs,
     )
     return loader.load()

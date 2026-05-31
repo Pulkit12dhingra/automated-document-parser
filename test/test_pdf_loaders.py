@@ -12,28 +12,28 @@ from automated_document_parser.loaders.pdf_load import (
     PDFLoader,
     load_pdf,
 )
-from automated_document_parser.loaders.pdf_load.pypdf_loader import PyPDFLoaderImpl
-from automated_document_parser.loaders.pdf_load.unstructured_loader import (
-    UnstructuredPDFLoader,
-)
-from automated_document_parser.loaders.pdf_load.textract_loader import (
-    AmazonTextractPDFLoader,
-)
 from automated_document_parser.loaders.pdf_load.mathpix_loader import (
     MathpixPDFLoader,
+)
+from automated_document_parser.loaders.pdf_load.opendataloader_loader import (
+    OpenDataLoaderPDFLoader,
 )
 from automated_document_parser.loaders.pdf_load.pdfplumber_loader import (
     PDFPlumberLoader,
 )
-from automated_document_parser.loaders.pdf_load.pypdfium2_loader import (
-    PyPDFium2Loader,
-)
-from automated_document_parser.loaders.pdf_load.pymupdf_loader import PyMuPDFLoader
 from automated_document_parser.loaders.pdf_load.pymupdf4llm_loader import (
     PyMuPDF4LLMLoader,
 )
-from automated_document_parser.loaders.pdf_load.opendataloader_loader import (
-    OpenDataLoaderPDFLoader,
+from automated_document_parser.loaders.pdf_load.pymupdf_loader import PyMuPDFLoader
+from automated_document_parser.loaders.pdf_load.pypdf_loader import PyPDFLoaderImpl
+from automated_document_parser.loaders.pdf_load.pypdfium2_loader import (
+    PyPDFium2Loader,
+)
+from automated_document_parser.loaders.pdf_load.textract_loader import (
+    AmazonTextractPDFLoader,
+)
+from automated_document_parser.loaders.pdf_load.unstructured_loader import (
+    UnstructuredPDFLoader,
 )
 
 # Check for optional dependencies
@@ -99,49 +99,43 @@ class TestPyPDFLoaderImpl:
         """Returns correct install command."""
         loader = PyPDFLoaderImpl("test.pdf")
         cmd = loader.get_install_command()
-        assert "langchain-community" in cmd
         assert "pypdf" in cmd
+        assert "langchain-community" not in cmd
 
-    @patch("langchain_community.document_loaders.PyPDFLoader")
-    def test_load_success(self, mock_pypdf_loader):
-        """Successfully loads PDF with PyPDF."""
-        mock_loader_instance = Mock()
-        mock_loader_instance.load.return_value = [
-            Document(page_content="Page 1"),
-            Document(page_content="Page 2"),
-        ]
-        mock_pypdf_loader.return_value = mock_loader_instance
+    @patch("pypdf.PdfReader")
+    def test_load_success(self, mock_pdf_reader):
+        """Successfully loads PDF pages with PyPDF."""
+        pages = [Mock(), Mock()]
+        pages[0].extract_text.return_value = "Page 1"
+        pages[1].extract_text.return_value = "Page 2"
+        mock_pdf_reader.return_value.pages = pages
+        mock_pdf_reader.return_value.metadata = {"/Title": "Test PDF"}
 
         loader = PyPDFLoaderImpl("test.pdf")
         docs = loader.load()
 
         assert len(docs) == 2
         assert docs[0].page_content == "Page 1"
-        mock_pypdf_loader.assert_called_once_with("test.pdf")
+        assert docs[0].metadata["page"] == 0
+        assert docs[1].metadata["page"] == 1
+        assert docs[0].metadata["pdf_metadata"]["Title"] == "Test PDF"
+        mock_pdf_reader.assert_called_once_with("test.pdf", strict=False, password=None)
 
-    @patch("langchain_community.document_loaders.PyPDFLoader")
-    def test_load_import_error(self, mock_pypdf_loader):
-        """Raises ImportError with helpful message when dependencies missing."""
-        mock_pypdf_loader.side_effect = ImportError("No module named 'pypdf'")
+    def test_load_import_error(self):
+        """Raises ImportError with helpful message when pypdf is missing."""
+        with patch.dict("sys.modules", {"pypdf": None}):
+            loader = PyPDFLoaderImpl("test.pdf")
+            with pytest.raises(ImportError) as exc_info:
+                loader.load()
 
-        loader = PyPDFLoaderImpl("test.pdf")
-        with pytest.raises(ImportError) as exc_info:
-            loader.load()
+        assert "pip install pypdf" in str(exc_info.value)
 
-        assert "pip install" in str(exc_info.value)
-
-    @patch("langchain_community.document_loaders.PyPDFLoader")
-    def test_load_runtime_error(self, mock_pypdf_loader):
+    @patch("pypdf.PdfReader", side_effect=ValueError("File corrupted"))
+    def test_load_runtime_error(self, mock_pdf_reader):
         """Raises RuntimeError when loading fails."""
-        mock_loader_instance = Mock()
-        mock_loader_instance.load.side_effect = Exception("File corrupted")
-        mock_pypdf_loader.return_value = mock_loader_instance
-
         loader = PyPDFLoaderImpl("test.pdf")
-        with pytest.raises(RuntimeError) as exc_info:
+        with pytest.raises(RuntimeError, match="Failed to load PDF"):
             loader.load()
-
-        assert "Failed to load PDF" in str(exc_info.value)
 
 
 class TestUnstructuredPDFLoader:
@@ -552,7 +546,7 @@ class TestPyMuPDF4LLMLoader:
 
             with patch("langchain_pymupdf4llm.PyMuPDF4LLMLoader", mock_lc_loader):
                 loader = PyMuPDF4LLMLoader("test.pdf")
-                with pytest.raises(Exception):  # Will catch RuntimeError or ImportError
+                with pytest.raises((ImportError, RuntimeError)):
                     loader.load()
 
 
@@ -623,7 +617,7 @@ class TestOpenDataLoaderPDFLoader:
                 "langchain_opendataloader_pdf.OpenDataLoaderPDFLoader", mock_lc_loader
             ):
                 loader = OpenDataLoaderPDFLoader("test.pdf")
-                with pytest.raises(Exception):  # Will catch RuntimeError or ImportError
+                with pytest.raises((ImportError, RuntimeError)):
                     loader.load()
 
 
@@ -721,12 +715,13 @@ class TestPDFLoader:
         assert isinstance(loader.loader_impl, CustomLoader)
         assert not isinstance(loader.loader_impl, PyPDFLoaderImpl)
 
-    @patch("langchain_community.document_loaders.PyPDFLoader")
+    @patch("pypdf.PdfReader")
     def test_load_delegates_to_implementation(self, mock_pypdf_loader):
         """load() delegates to the loader implementation."""
-        mock_loader_instance = Mock()
-        mock_loader_instance.load.return_value = [Document(page_content="Test")]
-        mock_pypdf_loader.return_value = mock_loader_instance
+        mock_page = Mock()
+        mock_page.extract_text.return_value = "Test"
+        mock_pypdf_loader.return_value.pages = [mock_page]
+        mock_pypdf_loader.return_value.metadata = {}
 
         loader = PDFLoader("test.pdf", method="pypdf")
         docs = loader.load()
@@ -744,12 +739,13 @@ class TestPDFLoader:
 class TestLoadPdfFunction:
     """Test load_pdf convenience function."""
 
-    @patch("langchain_community.document_loaders.PyPDFLoader")
+    @patch("pypdf.PdfReader")
     def test_load_pdf_with_defaults(self, mock_pypdf_loader):
         """load_pdf uses pypdf by default."""
-        mock_loader_instance = Mock()
-        mock_loader_instance.load.return_value = [Document(page_content="Test")]
-        mock_pypdf_loader.return_value = mock_loader_instance
+        mock_page = Mock()
+        mock_page.extract_text.return_value = "Test"
+        mock_pypdf_loader.return_value.pages = [mock_page]
+        mock_pypdf_loader.return_value.metadata = {}
 
         docs = load_pdf("test.pdf")
 
@@ -807,12 +803,13 @@ class TestPDFLoaderIntegration:
         )
         assert loader.loader_impl.kwargs["region_name"] == "eu-west-1"
 
-    @patch("langchain_community.document_loaders.PyPDFLoader")
+    @patch("pypdf.PdfReader")
     def test_file_path_types(self, mock_pypdf_loader):
         """Handles both string and Path file paths."""
-        mock_loader_instance = Mock()
-        mock_loader_instance.load.return_value = [Document(page_content="Test")]
-        mock_pypdf_loader.return_value = mock_loader_instance
+        mock_page = Mock()
+        mock_page.extract_text.return_value = "Test"
+        mock_pypdf_loader.return_value.pages = [mock_page]
+        mock_pypdf_loader.return_value.metadata = {}
 
         # String path
         loader1 = PDFLoader("test.pdf")

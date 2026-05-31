@@ -6,7 +6,6 @@ Reference: https://docs.langchain.com/oss/python/integrations/document_loaders/u
 
 import logging
 import os
-from typing import List
 
 from langchain_core.documents import Document
 
@@ -23,7 +22,7 @@ class UnstructuredPDFLoader(BasePDFLoader):
     Requires UNSTRUCTURED_API_KEY environment variable or api_key in kwargs.
     """
 
-    def load(self) -> List[Document]:
+    def load(self) -> list[Document]:
         """
         Load PDF using Unstructured API.
 

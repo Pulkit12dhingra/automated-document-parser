@@ -18,7 +18,7 @@ def main():
     print("- Text (.txt, .md)")
     print("- CSV (.csv)")
     print("- JSON (.json)")
-    print("- Word (.docx, .doc)")
+    print("- Word (.docx)")
     print("- HTML (.html, .htm)")
     print()
     print("Usage:")

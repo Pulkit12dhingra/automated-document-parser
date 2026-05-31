@@ -4,45 +4,85 @@ build-backend = "hatchling.build"
 
 [project]
 name = "automated-document-parser"
-version = "0.1.6"
-description = "A powerful and automated document parser built with LangChain for intelligent document processing"
+version = "0.2.0"
+description = "A modular document parsing and intelligence toolkit for Python applications"
 readme = { file = "README.md", content-type = "text/markdown" }
-requires-python = ">=3.13"
+requires-python = ">=3.11"
 license = { file = "LICENSE" }
 authors = [
-    { name = "Pulkit Dhingra", email = "pulkit12dhingra@example.com" }
+    { name = "Pulkit Dhingra" }
 ]
-keywords = ["langchain", "document-parser", "nlp"]
+keywords = ["document-processing", "document-intelligence", "pdf", "ocr", "langchain", "rag"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Text Processing",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 dependencies = [
-    "build>=1.3.0",
-    "faiss-cpu>=1.12.0",
-    "langchain>=0.3.0",
-    "langchain-community>=0.3.0",
-    "langchain-huggingface>=1.0.1",
-    "langchain-text-splitters>=1.0.0",
-    "pypdf>=5.1.0",
-    "python-docx>=1.1.0",
-    "python-magic>=0.4.27",
-    "sentence-transformers>=5.1.2",
-    "sphinx>=8.2.3",
-    "torch>=2.9.0",
-    "transformers>=4.57.1",
+    "langchain-core>=0.3,<2.0",
+    "pypdf>=5.1,<7.0",
+    "python-docx>=1.1,<2.0",
 ]
 
 [project.optional-dependencies]
+json = ["jq>=1.8"]
+community = ["langchain-community>=0.3,<1.0"]
+pdf-tables = ["langchain-community>=0.3,<1.0", "pdfplumber>=0.11"]
+pdfium = ["langchain-community>=0.3,<1.0", "pypdfium2>=4.30"]
+pymupdf = ["langchain-community>=0.3,<1.0", "pymupdf>=1.24"]
+pymupdf4llm = ["langchain-pymupdf4llm"]
+pdf-unstructured = ["langchain-unstructured[local]"]
+textract = [
+    "langchain-community>=0.3,<1.0",
+    "boto3>=1.35",
+    "amazon-textract-caller>=0.2.0",
+]
+mathpix = ["langchain-community>=0.3,<1.0", "requests>=2.32"]
+opendataloader = ["langchain-opendataloader-pdf"]
+ai = [
+    "langchain>=0.3,<2.0",
+    "langchain-huggingface>=0.1",
+    "sentence-transformers>=3.0",
+    "transformers>=4.45",
+]
+vector = ["faiss-cpu>=1.8"]
+docs = ["sphinx>=8.2", "sphinx-rtd-theme>=3.0"]
 dev = [
-    "ruff>=0.14.4",
-    "pytest>=8.3.4",
-    "pre-commit>=4.0.1",
-    "pytest-cov>=7.0.0",
-    "twine>=6.2.0",
+    "ruff>=0.14.4,<0.18",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "pre-commit>=4.0",
+    "build>=1.2",
+    "twine>=6.0",
+    "langchain-community>=0.3,<1.0",
+]
+all = [
+    "jq>=1.8",
+    "langchain-community>=0.3,<1.0",
+    "pdfplumber>=0.11",
+    "pypdfium2>=4.30",
+    "pymupdf>=1.24",
+    "langchain-pymupdf4llm",
+    "langchain-unstructured[local]",
+    "boto3>=1.35",
+    "amazon-textract-caller>=0.2.0",
+    "requests>=2.32",
+    "langchain-opendataloader-pdf",
+    "langchain>=0.3,<2.0",
+    "langchain-huggingface>=0.1",
+    "sentence-transformers>=3.0",
+    "transformers>=4.45",
+    "faiss-cpu>=1.8",
+    "sphinx>=8.2",
+    "sphinx-rtd-theme>=3.0",
 ]
 
 [project.urls]
@@ -50,9 +90,14 @@ Homepage = "https://github.com/Pulkit12dhingra/automated-document-parser"
 Documentation = "https://pulkit12dhingra.github.io/automated-document-parser/"
 Repository = "https://github.com/Pulkit12dhingra/automated-document-parser"
 Issues = "https://github.com/Pulkit12dhingra/automated-document-parser/issues"
+Changelog = "https://github.com/Pulkit12dhingra/automated-document-parser/blob/master/CHANGELOG.md"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/automated_document_parser"]
 
 [tool.ruff]
 extend-exclude = ["*.ipynb"]
+
+[tool.pytest.ini_options]
+testpaths = ["test"]
+addopts = ["-ra"]
