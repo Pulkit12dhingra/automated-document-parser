@@ -9,11 +9,11 @@ Features
 --------
 
 * **Automatic File Type Detection** - Intelligently detects and processes 10+ file formats
-* **Multiple PDF Loaders** - 9 different PDF loading methods for various use cases
+* **Multiple PDF Loaders** - 10 different PDF loading methods for various use cases
 * **Modular Architecture** - Clean separation with ``file_load/`` and ``pdf_load/`` modules
 * **Easy Integration** - Simple API that works seamlessly with LangChain
 * **Normalised Results** - ``DocumentProcessor`` returns a stable result model with source metadata and page elements
-* **Optional Dependencies** - Install OCR, table extraction and AI integrations only when needed
+* **Optional Dependencies** - Install OCR, layout-aware PDF extraction, table extraction and AI integrations only when needed
 * **Structured Data Support** - Handle CSV, JSON, and other structured formats
 * **Extensible Design** - Easy to add custom loaders
 
@@ -32,12 +32,13 @@ Supported File Types
   - ``.docx`` - Microsoft Word documents
   - ``.html`` - HTML files (standard-library extraction)
 
-**PDF Files (9 methods):**
+**PDF Files (10 methods):**
   - ``pypdf`` - Basic PDF text extraction (default)
   - ``unstructured`` - Advanced OCR and layout detection
   - ``amazon_textract`` - AWS Textract for high-accuracy OCR
   - ``mathpix`` - Specialized for mathematical formulas
-  - ``pdfplumber`` - High accuracy text and table extraction
+  - ``pdfplumber`` - Page-level text and table extraction
+  - ``pdfplumber-layout`` - Layout-aware headings, paragraphs, tables and page coordinates
   - ``pypdfium2`` - Google PDFium library
   - ``pymupdf`` - PyMuPDF (fitz) backend
   - ``pymupdf4llm`` - LLM-optimized extraction
@@ -122,6 +123,30 @@ Single File with Parameters
        "file.txt",
        encoding="utf-8"
    )
+
+Layout-Aware PDF Extraction
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Install the optional layout extra with ``pip install automated-document-parser[pdf-layout]``.
+The layout backend emits semantic elements with zero-based page numbers, PDF-point
+bounding boxes, font hints and a column-aware top-to-bottom / left-to-right reading-order
+heuristic. Complex layouts can still require backend-specific tuning.
+Table cells are retained as structured ``table_rows`` metadata as well as Markdown text.
+
+.. code-block:: python
+
+   processor = DocumentProcessor()
+   result = processor.process(
+       "annual-report.pdf",
+       pdf_loader_method="pdfplumber-layout",
+   )
+   for element in result.elements:
+       print(element.element_type, element.page_number, element.bbox)
+       if element.element_type == "table":
+           print(element.metadata["table_rows"])
+
+The backend extracts embedded PDF text; it does not OCR image-only scanned pages.
+Use an OCR-capable backend for scanned documents.
 
 Advanced PDF Loading
 ~~~~~~~~~~~~~~~~~~~~

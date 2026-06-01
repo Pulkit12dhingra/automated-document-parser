@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 ## [0.2.0] - Unreleased
 
 ### Added
+- Added an optional pdfplumber layout backend for ordered headings, paragraphs, tables and source coordinates.
+- Added a native page-level pdfplumber backend, removing its dependency on LangChain Community.
+- Extended normalized elements with bounding boxes, reading order and confidence fields.
 - Introduced `DocumentProcessor` as the recommended high-level processing API.
 - Added `ParsedDocument` and `DocumentElement` models with source metadata, per-element provenance, JSON serialisation and LangChain conversion.
 - Added optional dependency groups for JSON, HTML, advanced PDF backends, AI, vector search and documentation.
