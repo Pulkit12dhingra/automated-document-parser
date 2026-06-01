@@ -38,7 +38,7 @@ Supported File Types
   - ``amazon_textract`` - AWS Textract for high-accuracy OCR
   - ``mathpix`` - Specialized for mathematical formulas
   - ``pdfplumber`` - Page-level text and table extraction
-  - ``pdfplumber-layout`` - Layout-aware headings, paragraphs, tables and page coordinates
+  - ``pdfplumber-layout`` - Layout-aware headings, paragraphs, tables and page coordinates, with optional OCR fallback and image-region extraction
   - ``pypdfium2`` - Google PDFium library
   - ``pymupdf`` - PyMuPDF (fitz) backend
   - ``pymupdf4llm`` - LLM-optimized extraction
@@ -145,8 +145,34 @@ Table cells are retained as structured ``table_rows`` metadata as well as Markdo
        if element.element_type == "table":
            print(element.metadata["table_rows"])
 
-The backend extracts embedded PDF text; it does not OCR image-only scanned pages.
-Use an OCR-capable backend for scanned documents.
+The backend extracts embedded PDF text by default. Optional local OCR fallback can be enabled
+for pages with little native text, and image regions can be saved as PNG crops for downstream
+vision models or manual review. OCR requires the ``ocr`` extra plus the separately installed Tesseract system binary. PDFium handles local page rendering.
+Image-region extraction requires the ``pdf-images`` extra.
+
+.. code-block:: bash
+
+   pip install "automated-document-parser[pdf-layout,ocr,pdf-images]"
+
+.. code-block:: python
+
+   from automated_document_parser import DocumentProcessor
+
+   processor = DocumentProcessor()
+   result = processor.process(
+       "scanned-report.pdf",
+       pdf_loader_method="pdfplumber-layout",
+       ocr_fallback=True,
+       ocr_min_characters=20,
+       ocr_languages="eng",
+       ocr_resolution=250,
+       image_output_dir="artifacts/extracted-images",
+   )
+   for element in result.elements:
+       print(element.element_type, element.confidence, element.metadata.get("asset_path"))
+
+OCR confidence is normalized from Tesseract's word-level confidence and is not a calibrated
+probability. Image outputs are rendered page-region crops, not original embedded image bytes.
 
 Advanced PDF Loading
 ~~~~~~~~~~~~~~~~~~~~

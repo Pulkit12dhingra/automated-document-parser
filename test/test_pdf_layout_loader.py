@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 import pytest
 from reportlab.lib.pagesizes import letter
@@ -160,3 +161,292 @@ class TestPDFPlumberLayoutLoader:
         assert table.page_number == 0
         assert table.reading_order is not None
         assert table.metadata["table_rows"][1] == ["Revenue", "$125M"]
+
+
+class TestOptionalOCRAndImageExtraction:
+    """Test OCR fallback and image-region artifact extraction without Tesseract."""
+
+    def test_ocr_page_groups_words_and_normalizes_confidence(self, monkeypatch):
+        from types import SimpleNamespace
+
+        from automated_document_parser.loaders.pdf_load.pdfplumber_layout_loader import (
+            _ocr_page,
+        )
+
+        class FakePage:
+            width = 612
+            height = 792
+
+        fake_output = SimpleNamespace(DICT="dict")
+        fake_tesseract = SimpleNamespace(
+            Output=fake_output,
+            image_to_data=lambda *args, **kwargs: {
+                "text": ["Scanned", "invoice"],
+                "conf": ["90", "80"],
+                "block_num": [1, 1],
+                "par_num": [1, 1],
+                "line_num": [1, 1],
+                "left": [20, 150],
+                "top": [40, 40],
+                "width": [110, 100],
+                "height": [30, 30],
+            },
+        )
+        monkeypatch.setitem(sys.modules, "pytesseract", fake_tesseract)
+        monkeypatch.setattr(
+            "automated_document_parser.loaders.pdf_load.pdfplumber_layout_loader._render_pdf_page",
+            lambda source, page_number, resolution: SimpleNamespace(
+                width=1224, height=1584
+            ),
+        )
+
+        elements = _ocr_page(
+            FakePage(),
+            source="scan.pdf",
+            page_number=0,
+            resolution=200,
+            languages="eng",
+            config="",
+        )
+
+        assert len(elements) == 1
+        assert elements[0]["text"] == "Scanned invoice"
+        assert elements[0]["element_type"] == "paragraph"
+        assert elements[0]["extraction_method"] == "tesseract-ocr"
+        assert elements[0]["confidence"] == pytest.approx(0.85)
+        assert elements[0]["bbox"] == pytest.approx((10, 20, 125, 35))
+
+    def test_ocr_missing_dependency_has_install_guidance(self, monkeypatch):
+        from automated_document_parser.loaders.pdf_load.pdfplumber_layout_loader import (
+            _ocr_page,
+        )
+
+        monkeypatch.setitem(sys.modules, "pytesseract", None)
+        with pytest.raises(ImportError, match=r"\[ocr\].*Tesseract"):
+            _ocr_page(
+                object(),
+                source="scan.pdf",
+                page_number=0,
+                resolution=200,
+                languages="eng",
+                config="",
+            )
+
+    def test_image_regions_are_saved_as_rendered_crops(self, tmp_path, monkeypatch):
+        from PIL import Image
+
+        from automated_document_parser.loaders.pdf_load.pdfplumber_layout_loader import (
+            _extract_image_regions,
+        )
+
+        class FakePage:
+            width = 612
+            height = 792
+
+            def __init__(self):
+                self.images = [{"x0": 10, "top": 20, "x1": 110, "bottom": 120}]
+
+        monkeypatch.setattr(
+            "automated_document_parser.loaders.pdf_load.pdfplumber_layout_loader._render_pdf_page",
+            lambda source, page_number, resolution: Image.new(
+                "RGB", (612, 792), "white"
+            ),
+        )
+        elements = _extract_image_regions(
+            FakePage(),
+            source="report.pdf",
+            page_number=0,
+            output_dir=tmp_path,
+            resolution=200,
+        )
+
+        assert len(elements) == 1
+        asset = Path(elements[0]["asset_path"])
+        assert asset.exists()
+        assert asset.name.endswith("_page_0001_image_001.png")
+        assert elements[0]["element_type"] == "image"
+        assert elements[0]["bbox"] == (10, 20, 110, 120)
+        assert elements[0]["image_extraction_method"] == "rendered-page-region-crop"
+
+    def test_install_guidance_reflects_enabled_optional_capabilities(self, tmp_path):
+        ocr_loader = PDFPlumberLayoutLoader("scan.pdf", ocr_fallback=True)
+        assert "[pdf-layout,ocr]" in ocr_loader.get_install_command()
+        assert "Tesseract" in ocr_loader.get_install_command()
+
+        image_loader = PDFPlumberLayoutLoader("scan.pdf", image_output_dir=tmp_path)
+        assert "[pdf-layout,pdf-images]" in image_loader.get_install_command()
+
+        combined_loader = PDFPlumberLayoutLoader(
+            "scan.pdf", ocr_fallback=True, image_output_dir=tmp_path
+        )
+        assert "[pdf-layout,ocr,pdf-images]" in combined_loader.get_install_command()
+
+    def test_pdfium_renders_pdf_pages_for_visual_processing(self, layout_pdf):
+        from automated_document_parser.loaders.pdf_load.pdfplumber_layout_loader import (
+            _render_pdf_page,
+        )
+
+        rendered = _render_pdf_page(str(layout_pdf), 0, 144)
+        assert rendered.width == 1224
+        assert rendered.height == 1584
+
+    def test_missing_pdfium_dependency_has_install_guidance(self, monkeypatch):
+        from automated_document_parser.loaders.pdf_load.pdfplumber_layout_loader import (
+            _render_pdf_page,
+        )
+
+        monkeypatch.setitem(sys.modules, "pypdfium2", None)
+        with pytest.raises(ImportError, match=r"\[ocr\].*pdf-images"):
+            _render_pdf_page("scan.pdf", 0, 200)
+
+    def test_extracts_embedded_pdf_image_region_to_artifact(self, tmp_path):
+        from PIL import Image
+
+        image_path = tmp_path / "embedded.png"
+        Image.new("RGB", (300, 180), "navy").save(image_path)
+        pdf_path = tmp_path / "image-report.pdf"
+        pdf = canvas.Canvas(str(pdf_path), pagesize=(600, 400))
+        pdf.drawImage(str(image_path), 100, 100, width=300, height=180)
+        pdf.save()
+
+        output_dir = tmp_path / "extracted"
+        docs = PDFPlumberLayoutLoader(
+            pdf_path,
+            extract_tables=False,
+            image_output_dir=output_dir,
+        ).load()
+
+        image_elements = [
+            doc for doc in docs if doc.metadata["element_type"] == "image"
+        ]
+        assert len(image_elements) == 1
+        asset = Path(image_elements[0].metadata["asset_path"])
+        assert asset.exists()
+        assert asset.parent == output_dir
+        assert image_elements[0].metadata["image_extraction_method"] == (
+            "rendered-page-region-crop"
+        )
+
+    def test_ocr_fallback_is_invoked_only_for_text_poor_pages(self, monkeypatch):
+        import automated_document_parser.loaders.pdf_load.pdfplumber_layout_loader as module
+
+        class FakePage:
+            width = 612
+            height = 792
+
+            def __init__(self):
+                self.images = []
+
+            @staticmethod
+            def find_tables(table_settings=None):
+                return []
+
+            @staticmethod
+            def extract_words(**kwargs):
+                return []
+
+        called = []
+
+        def fake_ocr(*args, **kwargs):
+            called.append(kwargs)
+            return [
+                {
+                    "top": 10,
+                    "x0": 10,
+                    "text": "OCR result",
+                    "element_type": "paragraph",
+                    "bbox": (10, 10, 100, 30),
+                    "confidence": 0.91,
+                    "extraction_method": "tesseract-ocr",
+                }
+            ]
+
+        monkeypatch.setattr(module, "_ocr_page", fake_ocr)
+        monkeypatch.setattr(
+            module,
+            "_render_pdf_page",
+            lambda source, page_number, resolution: object(),
+        )
+        docs = module.PDFPlumberLayoutLoader._extract_page(
+            page=FakePage(),
+            source="scan.pdf",
+            page_number=0,
+            pdf_metadata={},
+            extract_tables=False,
+            detect_headings=True,
+            table_settings=None,
+            ocr_fallback=True,
+            ocr_min_characters=20,
+        )
+
+        assert len(called) == 1
+        assert docs[0].page_content == "OCR result"
+        assert docs[0].metadata["confidence"] == pytest.approx(0.91)
+        assert docs[0].metadata["extraction_method"] == "tesseract-ocr"
+
+        class NativeTextPage(FakePage):
+            @staticmethod
+            def extract_words(**kwargs):
+                return [
+                    {
+                        "text": "This native text is already sufficient",
+                        "x0": 10,
+                        "x1": 240,
+                        "top": 10,
+                        "bottom": 22,
+                        "size": 10,
+                        "fontname": "Helvetica",
+                    }
+                ]
+
+        module.PDFPlumberLayoutLoader._extract_page(
+            page=NativeTextPage(),
+            source="digital.pdf",
+            page_number=0,
+            pdf_metadata={},
+            extract_tables=False,
+            detect_headings=True,
+            table_settings=None,
+            ocr_fallback=True,
+            ocr_min_characters=20,
+        )
+        assert len(called) == 1
+
+    def test_real_tesseract_ocr_on_scanned_pdf_when_system_tools_exist(self, tmp_path):
+        import shutil
+
+        if not shutil.which("tesseract"):
+            pytest.skip("Tesseract is required for the OCR integration test")
+
+        from PIL import Image, ImageDraw, ImageFont
+
+        image_path = tmp_path / "scan.png"
+        image = Image.new("RGB", (1600, 500), "white")
+        draw = ImageDraw.Draw(image)
+        draw.text(
+            (80, 160),
+            "INVOICE NUMBER 48291",
+            fill="black",
+            font=ImageFont.load_default(size=72),
+        )
+        image.save(image_path)
+
+        pdf_path = tmp_path / "scanned.pdf"
+        pdf = canvas.Canvas(str(pdf_path), pagesize=(800, 250))
+        pdf.drawImage(str(image_path), 0, 0, width=800, height=250)
+        pdf.save()
+
+        docs = PDFPlumberLayoutLoader(
+            pdf_path,
+            extract_tables=False,
+            ocr_fallback=True,
+            ocr_min_characters=20,
+            ocr_resolution=250,
+        ).load()
+
+        ocr_docs = [
+            doc for doc in docs if doc.metadata["extraction_method"] == "tesseract-ocr"
+        ]
+        assert ocr_docs
+        assert "48291" in " ".join(doc.page_content for doc in ocr_docs)
+        assert all(0 <= doc.metadata["confidence"] <= 1 for doc in ocr_docs)

@@ -46,7 +46,7 @@ A powerful and automated document parser built with LangChain for intelligent do
 - `amazon_textract` - AWS Textract for high-accuracy OCR
 - `mathpix` - Specialized for mathematical formulas
 - `pdfplumber` - Page-level text and table extraction
-- `pdfplumber-layout` - Layout-aware headings, paragraphs, tables and page coordinates
+- `pdfplumber-layout` - Layout-aware headings, paragraphs, tables and page coordinates, with optional OCR fallback and image-region artifacts
 - `pypdfium2` - Google PDFium library
 - `pymupdf` - PyMuPDF (fitz) backend
 - `pymupdf4llm` - LLM-optimized extraction
@@ -76,6 +76,8 @@ Optional capabilities:
 pip install "automated-document-parser[json]"          # jq-powered JSON queries
 pip install "automated-document-parser[pdf-tables]"    # PDF table extraction
 pip install "automated-document-parser[pdf-layout]"     # Layout-aware PDF extraction, tables and coordinates
+pip install "automated-document-parser[ocr]"            # Optional Tesseract OCR wrapper and rendering support
+pip install "automated-document-parser[pdf-images]"      # Optional rendered image-region extraction
 pip install "automated-document-parser[pdf-unstructured]" # OCR and layout-aware PDF parsing
 pip install "automated-document-parser[textract]"        # AWS Textract integration
 pip install "automated-document-parser[mathpix]"         # Mathpix PDF integration
@@ -94,7 +96,7 @@ pip install "automated-document-parser[dev]"            # Development and testin
 The package supports Python 3.11 and newer. Install only the extras required by your
 workload; custom JSON jq expressions and advanced PDF backends require their corresponding extras.
 HTML, text, CSV and standard JSON parsing use built-in Python functionality.
-OCR and some PDF integrations may have additional system requirements or service credentials.
+OCR requires the optional `[ocr]` extra, the Tesseract OCR system binary and language data, plus the optional PDFium renderer included in the extra. Image-region extraction requires the `[pdf-images]` extra and an output directory. OCR is local and is not sent to a cloud service by this backend.
 The `[all]` extra installs heavyweight AI and document-processing dependencies; it is not
 recommended for lightweight deployments.
 
@@ -156,6 +158,31 @@ all_docs = parser.parse_multiple(
 for file_path, docs in all_docs.items():
     print(f"Loaded {file_path}: {len(docs)} documents")
 ```
+
+### OCR Fallback and Image-Region Extraction
+
+Install the optional OCR and image-rendering dependencies with `pip install "automated-document-parser[pdf-layout,ocr,pdf-images]"` and install the Tesseract system binary separately (for example, `brew install tesseract` on macOS or the `tesseract-ocr` package on Debian/Ubuntu). Language packs must also be installed for the languages you request.
+
+```python
+from automated_document_parser import DocumentProcessor
+
+result = DocumentProcessor().process(
+    "scanned-report.pdf",
+    pdf_loader_method="pdfplumber-layout",
+    ocr_fallback=True,  # OCR pages with fewer than 20 native text characters
+    ocr_min_characters=20,
+    ocr_languages="eng",
+    ocr_resolution=250,
+    image_output_dir="artifacts/extracted-images",  # optional image-region PNG crops
+)
+
+for element in result.elements:
+    print(element.element_type, element.page_number, element.confidence)
+    if element.element_type == "image":
+        print(element.metadata["asset_path"])
+```
+
+OCR fallback is opt-in and runs only on pages below the configurable native-text threshold. OCR confidence is normalized to the 0–1 range from Tesseract's word-level confidence values; it is a signal for downstream review, not a calibrated probability. Image artifacts are rendered page-region crops (not original embedded image bytes), with bounding boxes and extraction provenance. The default parser does not install or invoke OCR.
 
 ## Documentation
 
