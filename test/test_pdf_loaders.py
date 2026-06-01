@@ -351,55 +351,33 @@ class TestMathpixPDFLoader:
 
 
 class TestPDFPlumberLoader:
-    """Test PDFPlumber loader implementation."""
+    """Test the native pdfplumber implementation."""
 
     def test_initialization(self):
-        """PDFPlumberLoader initializes correctly."""
         loader = PDFPlumberLoader("test.pdf")
         assert loader.file_path == Path("test.pdf")
 
     def test_get_install_command(self):
-        """Returns correct install command."""
         loader = PDFPlumberLoader("test.pdf")
-        cmd = loader.get_install_command()
-        assert "langchain-community" in cmd
-        assert "pdfplumber" in cmd
+        command = loader.get_install_command()
+        assert "pdf-tables" in command
+        assert "langchain-community" not in command
 
-    @patch("langchain_community.document_loaders.PDFPlumberLoader")
-    def test_load_success(self, mock_pdfplumber_loader):
-        """Successfully loads PDF with PDFPlumber."""
-        mock_loader_instance = Mock()
-        mock_loader_instance.load.return_value = [
-            Document(page_content="Page with tables")
-        ]
-        mock_pdfplumber_loader.return_value = mock_loader_instance
+    def test_load_import_error(self):
+        with (
+            patch.dict("sys.modules", {"pdfplumber": None}),
+            pytest.raises(ImportError, match="pdf-tables"),
+        ):
+            PDFPlumberLoader("test.pdf").load()
 
-        loader = PDFPlumberLoader("test.pdf")
-        docs = loader.load()
-
-        assert len(docs) == 1
-        assert docs[0].page_content == "Page with tables"
-        mock_pdfplumber_loader.assert_called_once_with("test.pdf")
-
-    @patch("langchain_community.document_loaders.PDFPlumberLoader")
-    def test_load_import_error(self, mock_pdfplumber_loader):
-        """Handles ImportError gracefully."""
-        mock_pdfplumber_loader.side_effect = ImportError("No module")
-
-        loader = PDFPlumberLoader("test.pdf")
-        with pytest.raises(ImportError) as exc_info:
-            loader.load()
-
-        assert "langchain-community and pdfplumber are required" in str(exc_info.value)
-
-    @patch("langchain_community.document_loaders.PDFPlumberLoader")
-    def test_load_runtime_error(self, mock_pdfplumber_loader):
-        """Handles runtime errors gracefully."""
-        mock_pdfplumber_loader.side_effect = RuntimeError("PDF error")
-
-        loader = PDFPlumberLoader("test.pdf")
-        with pytest.raises(RuntimeError):
-            loader.load()
+    def test_load_runtime_error(self):
+        fake_pdfplumber = Mock()
+        fake_pdfplumber.open.side_effect = OSError("invalid PDF")
+        with (
+            patch.dict("sys.modules", {"pdfplumber": fake_pdfplumber}),
+            pytest.raises(RuntimeError, match="Failed to load PDF"),
+        ):
+            PDFPlumberLoader("test.pdf").load()
 
 
 class TestPyPDFium2Loader:

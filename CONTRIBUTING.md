@@ -7,7 +7,7 @@ Thanks for helping improve Automated Document Parser.
 Python 3.11 or newer is required.
 
 ```bash
-uv sync --extra dev --extra docs --extra json
+uv sync --extra dev --extra docs --extra json --extra pdf-layout
 ```
 
 ## Quality checks
@@ -17,7 +17,7 @@ Run these before opening a pull request:
 ```bash
 uv run --extra dev ruff check . --exclude "*.ipynb"
 uv run --extra dev ruff format --check
-uv run --extra dev python -m pytest --cov=automated_document_parser --cov-branch test/
+uv run --extra dev --extra pdf-layout python -m pytest --cov=automated_document_parser --cov-branch test/
 uv run --extra dev python -m build
 uv run --extra dev python -m twine check dist/*
 uv run --extra docs python -m sphinx -W -b html docs docs/_build/html

@@ -17,6 +17,7 @@ PDFLoaderMethod = Literal[
     "amazon_textract",
     "mathpix",
     "pdfplumber",
+    "pdfplumber-layout",
     "pypdfium2",
     "pymupdf",
     "pymupdf4llm",

@@ -161,6 +161,14 @@ Mathpix Loader
    :undoc-members:
    :show-inheritance:
 
+PDFPlumber Layout Loader
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. automodule:: automated_document_parser.loaders.pdf_load.pdfplumber_layout_loader
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 PDFPlumber Loader
 ^^^^^^^^^^^^^^^^^
 

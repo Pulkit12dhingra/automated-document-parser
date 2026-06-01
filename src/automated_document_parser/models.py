@@ -18,6 +18,9 @@ class DocumentElement:
     text: str
     element_type: str = "text"
     page_number: int | None = None
+    bbox: tuple[float, float, float, float] | None = None
+    reading_order: int | None = None
+    confidence: float | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
@@ -26,8 +29,9 @@ class ParsedDocument:
     """Normalised representation of a source document.
 
     The model keeps the original source, combined text, backend metadata and
-    per-document elements together. It does not discard the LangChain page
-    boundaries or metadata when adapting loader output.
+    per-document elements together. Layout-aware backends can populate element
+    types, page coordinates, reading order and confidence without changing the
+    compatibility API.
     """
 
     source: str
@@ -57,10 +61,27 @@ class ParsedDocument:
             if not isinstance(page_number, int):
                 page_number = None
 
+            raw_bbox = document_metadata.get("bbox")
+            bbox = (
+                tuple(float(value) for value in raw_bbox)
+                if isinstance(raw_bbox, (list, tuple)) and len(raw_bbox) == 4
+                else None
+            )
+            reading_order = document_metadata.get("reading_order")
+            if not isinstance(reading_order, int):
+                reading_order = None
+            confidence = document_metadata.get("confidence")
+            if not isinstance(confidence, (int, float)):
+                confidence = None
+
             elements.append(
                 DocumentElement(
                     text=document.page_content,
+                    element_type=str(document_metadata.get("element_type", "text")),
                     page_number=page_number,
+                    bbox=bbox,
+                    reading_order=reading_order,
+                    confidence=float(confidence) if confidence is not None else None,
                     metadata=document_metadata,
                 )
             )

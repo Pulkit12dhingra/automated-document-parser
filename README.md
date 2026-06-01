@@ -16,12 +16,13 @@ A powerful and automated document parser built with LangChain for intelligent do
 ## Features
 
 - **Automatic file type detection** based on file extensions
-- **Multiple PDF loading methods** - 9 different PDF loaders for various use cases
+- **Multiple PDF loading methods** - 10 different PDF loaders for various use cases
 - **Modular architecture** - Clean separation with `file_load/` and `pdf_load/` modules
 - **Support for multiple document formats**: PDF, TXT, CSV, JSON, DOCX, HTML, Markdown
 - A normalised `ParsedDocument` model that preserves source metadata and page-level elements
 - A high-level `DocumentProcessor` API alongside the backwards-compatible `DocumentParser`
-- Configurable PDF backends and optional integrations for OCR, tables and AI workloads
+- Configurable PDF backends, including layout-aware extraction of headings, paragraphs, tables and source coordinates
+- Optional integrations for OCR, tables and AI workloads
 - Batch processing, explicit error handling and JSON serialisation
 - LangChain-compatible output for existing RAG applications
 
@@ -39,12 +40,13 @@ A powerful and automated document parser built with LangChain for intelligent do
 - `.docx` - Microsoft Word documents
 - `.html` - HTML files (standard-library extraction; no HTML extra required)
 
-### PDF Files (9 loading methods)
+### PDF Files (10 loading methods)
 - `pypdf` - Basic PDF text extraction (default, no extra dependencies)
 - `unstructured` - Advanced OCR and layout detection
 - `amazon_textract` - AWS Textract for high-accuracy OCR
 - `mathpix` - Specialized for mathematical formulas
-- `pdfplumber` - High accuracy text and table extraction
+- `pdfplumber` - Page-level text and table extraction
+- `pdfplumber-layout` - Layout-aware headings, paragraphs, tables and page coordinates
 - `pypdfium2` - Google PDFium library
 - `pymupdf` - PyMuPDF (fitz) backend
 - `pymupdf4llm` - LLM-optimized extraction
@@ -73,6 +75,7 @@ Optional capabilities:
 ```bash
 pip install "automated-document-parser[json]"          # jq-powered JSON queries
 pip install "automated-document-parser[pdf-tables]"    # PDF table extraction
+pip install "automated-document-parser[pdf-layout]"     # Layout-aware PDF extraction, tables and coordinates
 pip install "automated-document-parser[pdf-unstructured]" # OCR and layout-aware PDF parsing
 pip install "automated-document-parser[textract]"        # AWS Textract integration
 pip install "automated-document-parser[mathpix]"         # Mathpix PDF integration
@@ -177,7 +180,8 @@ automated_document_parser/
 │   │   ├── pypdf_loader.py
 │   │   ├── mathpix_loader.py
 │   │   ├── pdfplumber_loader.py
-│   │   └── ... (9 PDF loaders total)
+│   │   ├── pdfplumber_layout_loader.py
+│   │   └── ... (10 PDF loaders total)
 │   └── file_loaders.py     # Main orchestrator
 ├── core.py                 # Backwards-compatible DocumentParser API
 ├── processor.py            # Recommended DocumentProcessor API
