@@ -25,6 +25,55 @@ Core Module
    :undoc-members:
    :show-inheritance:
 
+Document Intelligence
+---------------------
+
+.. autoclass:: automated_document_parser.intelligence.DocumentIntelligence
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. autoclass:: automated_document_parser.intelligence.RuleBasedSchemaExtractor
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. autoclass:: automated_document_parser.intelligence.Evidence
+   :members:
+   :undoc-members:
+
+.. autoclass:: automated_document_parser.intelligence.ExtractedEntity
+   :members:
+   :undoc-members:
+
+.. autoclass:: automated_document_parser.intelligence.DocumentClassification
+   :members:
+   :undoc-members:
+
+.. autoclass:: automated_document_parser.intelligence.StructuredExtraction
+   :members:
+   :undoc-members:
+
+.. autoclass:: automated_document_parser.intelligence.FieldExtraction
+   :members:
+   :undoc-members:
+
+.. autoclass:: automated_document_parser.intelligence.SchemaExtractionBackend
+   :members:
+   :undoc-members:
+
+.. automodule:: automated_document_parser.intelligence.classification
+   :members:
+   :undoc-members:
+
+.. automodule:: automated_document_parser.intelligence.entities
+   :members:
+   :undoc-members:
+
+.. automodule:: automated_document_parser.intelligence.extraction
+   :members:
+   :undoc-members:
+
 Configuration
 -------------
 

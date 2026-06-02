@@ -174,6 +174,61 @@ Image-region extraction requires the ``pdf-images`` extra.
 OCR confidence is normalized from Tesseract's word-level confidence and is not a calibrated
 probability. Image outputs are rendered page-region crops, not original embedded image bytes.
 
+Document Intelligence
+~~~~~~~~~~~~~~~~~~~~~
+
+The ``DocumentProcessor`` includes deterministic document classification, entity
+recognition and schema-guided extraction. Extracted values carry evidence with exact
+character offsets and, when the loader provides it, page number, element index and
+PDF-point bounding box.
+
+.. code-block:: python
+
+   from automated_document_parser import DocumentProcessor
+
+   processor = DocumentProcessor()
+   document = processor.process(
+       "invoice.pdf", pdf_loader_method="pdfplumber-layout"
+   )
+
+   classification = processor.classify(document)
+   print(classification.label, classification.confidence)
+
+   for entity in processor.extract_entities(document):
+       print(entity.entity_type, entity.normalized_value, entity.evidence)
+
+   schema = {
+       "title": "Invoice",
+       "type": "object",
+       "properties": {
+           "invoice_number": {"type": "string"},
+           "vendor": {"type": "string"},
+           "total": {"type": "number"},
+       },
+       "required": ["invoice_number", "total"],
+   }
+   extraction = processor.extract(document, schema)
+   print(extraction.values)
+   print(extraction.fields["total"].evidence)
+   print(extraction.missing_required)
+
+The default classifier ranks document categories using transparent text and filename
+signals. Entity recognition targets common business-document fields, including email,
+URL, date, phone, currency, percentage, invoice and purchase-order identifiers, tax IDs,
+and explicitly labelled people, organizations and addresses.
+
+The built-in schema extractor supports flat JSON-Schema-shaped objects with ``string``,
+``number``, ``integer`` and ``boolean`` fields, ``required``, ``enum`` and custom field
+``aliases``. It is not a full JSON Schema validator and does not guess arbitrary
+unlabelled values. Duplicate matches are marked ``ambiguous``; missing required values
+and type mismatches remain explicit.
+
+Custom model-backed extractors can be supplied through the ``SchemaExtractionBackend``
+protocol using ``DocumentProcessor(schema_extractor=...)``. They must return the same
+``StructuredExtraction`` model with evidence. No model runtime or provider credentials
+are required by the core package. Rule-based confidence values are heuristic signals,
+not calibrated probabilities.
+
 Advanced PDF Loading
 ~~~~~~~~~~~~~~~~~~~~
 
