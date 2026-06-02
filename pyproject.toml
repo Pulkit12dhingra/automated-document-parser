@@ -37,6 +37,8 @@ json = ["jq>=1.8"]
 community = ["langchain-community>=0.3,<1.0"]
 pdf-tables = ["pdfplumber>=0.11,<1.0"]
 pdf-layout = ["pdfplumber>=0.11,<1.0"]
+ocr = ["pdfplumber>=0.11,<1.0", "pytesseract>=0.3.13,<1.0", "Pillow>=10.1", "pypdfium2>=4.30"]
+pdf-images = ["pdfplumber>=0.11,<1.0", "Pillow>=10.1", "pypdfium2>=4.30"]
 pdfium = ["langchain-community>=0.3,<1.0", "pypdfium2>=4.30"]
 pymupdf = ["langchain-community>=0.3,<1.0", "pymupdf>=1.24"]
 pymupdf4llm = ["langchain-pymupdf4llm"]
@@ -70,6 +72,8 @@ all = [
     "jq>=1.8",
     "langchain-community>=0.3,<1.0",
     "pdfplumber>=0.11,<1.0",
+    "pytesseract>=0.3.13,<1.0",
+    "Pillow>=10.1",
     "pypdfium2>=4.30",
     "pymupdf>=1.24",
     "langchain-pymupdf4llm",
