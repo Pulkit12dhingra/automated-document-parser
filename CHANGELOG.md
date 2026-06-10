@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 ## [0.2.0] - Unreleased
 
 ### Added
+- Added structure-aware document chunking with page, element and source-offset provenance.
+- Added conservative Unicode and text-layout normalization on immutable document copies.
+- Added exact and near-duplicate element detection for individual documents.
+- Added local PII detection and non-destructive redaction with value-free audit metadata.
 - Added deterministic document classification with ranked candidates and explainable signals.
 - Added evidence-linked entity extraction for common business document values.
 - Added flat schema-guided extraction with aliases, type checks, required-field reporting and source evidence.

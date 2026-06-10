@@ -229,6 +229,59 @@ protocol using ``DocumentProcessor(schema_extractor=...)``. They must return the
 are required by the core package. Rule-based confidence values are heuristic signals,
 not calibrated probabilities.
 
+Document Transformation and Privacy
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The transformation API offers structure-aware chunking, conservative text
+normalization, duplicate detection and local PII redaction. Each operation returns a
+new result and does not mutate the input ``ParsedDocument``.
+
+.. code-block:: python
+
+   from automated_document_parser import DocumentProcessor
+
+   processor = DocumentProcessor()
+   document = processor.process(
+       "contract.pdf", pdf_loader_method="pdfplumber-layout"
+   )
+
+   chunks = processor.chunk(document, max_chars=1200, overlap=120)
+   normalized = processor.normalize(document)
+   duplicates = processor.find_duplicates(normalized, threshold=0.92)
+   findings = processor.detect_pii(normalized)
+   redacted = processor.redact(
+       normalized, categories=["email", "phone", "us_ssn", "credit_card"]
+   )
+   print(redacted.redacted_document.content)
+   print(redacted.redactions)
+
+Chunking prefers element boundaries and splits oversized elements at paragraph, line,
+sentence or word boundaries. Chunks preserve source offsets, element indexes, page
+numbers and element types. Offsets refer to the input document's content.
+
+Normalization supports Unicode normalization, whitespace cleanup, soft-hyphen removal
+and line-wrap dehyphenation. Since normalization may change character offsets, run it
+before chunking and evidence extraction when normalized text is the intended source.
+
+Duplicate detection uses standard-library sequence matching. Its pairwise comparison is
+quadratic in the number of eligible elements, so it is intended for individual documents
+and modest element counts rather than corpus-scale similarity search.
+
+PII detection is local and rule-based. Supported categories include email addresses, US
+Social Security numbers, Luhn-valid payment card numbers, IPv4 addresses and phone
+numbers with sufficient context. It is not a complete compliance-grade detector.
+
+Redaction returns a separate document and an audit trail containing categories and
+source offsets, not the original sensitive values. Arbitrary loader metadata is not
+copied into the redacted output because metadata may contain OCR text or PII. The source
+and structural page/layout information are retained; the original input is unchanged.
+Production workflows should separately control access to original and redacted files and
+validate the rendered output as well as extracted text. This is **text-level redaction
+only**: it does not modify or sanitize the original PDF, embedded images, attachments or
+other source artifacts. Do not distribute the original file as if it had been securely
+redacted. A publication workflow must physically remove sensitive content from the
+source artifact and its metadata, then inspect the rendered result.
+
 Advanced PDF Loading
 ~~~~~~~~~~~~~~~~~~~~
 
