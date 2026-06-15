@@ -307,3 +307,44 @@ MIT License - see LICENSE file for details.
 ## Contributing
 
 Contributions are welcome! Please feel free to submit a Pull Request.
+## Hybrid retrieval
+
+The retrieval module combines dependency-free BM25 search with optional vector
+search using Reciprocal Rank Fusion (RRF). Embedding providers, vector stores,
+tokenizers, and rerankers are injected through small protocols, so the core
+package does not download models or require a database. The in-memory vector
+store is intended for tests and modest collections; use a persistent adapter
+for production corpora. `HashingEmbedder` is a deterministic feature-hashing
+baseline for offline examples, not a semantic embedding model.
+
+```python
+from automated_document_parser import DocumentProcessor, HashingEmbedder
+
+processor = DocumentProcessor()
+document = processor.process("annual-report.pdf", pdf_loader_method="pdfplumber-layout")
+chunks = processor.chunk(document, max_chars=1200, overlap=120)
+retriever = processor.create_retriever(chunks, embedder=HashingEmbedder())
+
+for hit in processor.search(retriever, "revenue growth and operating margin", k=5):
+    print(hit.score, hit.chunk.source, hit.chunk.page_numbers)
+    print(hit.chunk.start_offset, hit.chunk.end_offset, hit.chunk.content)
+```
+
+For model-aware chunk budgets, supply a tokenizer without adding a mandatory
+runtime dependency:
+
+```python
+class MyTokenizer:
+    def count_tokens(self, text: str) -> int:
+        return len(my_tokenizer.encode(text))
+
+token_chunks = processor.chunk_by_tokens(
+    document, tokenizer=MyTokenizer(), max_tokens=512, overlap_tokens=50
+)
+```
+
+Implement `EmbeddingBackend`, `VectorStore`, or `Reranker` to connect a hosted
+embedding API, a local model, or a persistent vector database. A reranker can
+be passed to `create_retriever`; it receives the query and candidate texts.
+For offline retrieval evaluation, use `evaluate_retrieval` with relevant IDs.
+The module exposes Precision@K, Recall@K, Mean Reciprocal Rank, and nDCG@K.
