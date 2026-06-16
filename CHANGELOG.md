@@ -38,6 +38,10 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+### Fixed
+- Constrain the development coverage dependency to versions with published wheels for the supported CI platforms.
+- Apply Ruff's Markdown formatting to the hybrid retrieval README example so the repository-wide format check passes.
+
 ### Added
 - Token-budget chunking through an injectable tokenizer interface.
 - Provider-neutral embedding, vector-store, and reranker protocols with a dependency-free in-memory vector store.
