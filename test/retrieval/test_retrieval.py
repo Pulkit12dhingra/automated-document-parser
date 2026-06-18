@@ -192,3 +192,12 @@ def test_token_chunking_whitespace_only_document():
         )
         == ()
     )
+
+
+def test_reranker_rejects_non_finite_scores():
+    class NonFiniteReranker:
+        def score(self, query, documents):
+            return [float("nan") for _ in documents]
+
+    with pytest.raises(ValueError, match="finite"):
+        HybridRetriever(chunks(), reranker=NonFiniteReranker()).search("invoice")
