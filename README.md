@@ -345,6 +345,7 @@ token_chunks = processor.chunk_by_tokens(
 ```
 
 Implement `EmbeddingBackend`, `VectorStore`, or `Reranker` to connect a hosted
+Implement `EmbeddingBackend`, `VectorStore`, or `Reranker` to connect a hosted
 embedding API, a local model, or another vector database. A reranker can be
 passed to `create_retriever`; it receives the query and candidate texts.
 
@@ -394,3 +395,17 @@ passed to `create_retriever`; it receives the query and candidate texts.
 For offline retrieval evaluation, use `evaluate_retrieval` with relevance
 judgements. The module exposes Precision@K, Recall@K, Mean Reciprocal Rank, and
 nDCG@K.
+
+### Reproducible retrieval benchmarks
+
+The repository includes a small synthetic smoke-test dataset and a harness to
+compare BM25, vector, and hybrid rankings:
+
+```bash
+python -m benchmarks.run_retrieval_benchmark --k 5 --output benchmark-results.json
+```
+
+The report contains per-query rankings, Precision@K, Recall@K, MRR, nDCG@K,
+and a SHA-256 dataset fingerprint. The sample corpus is not representative
+of production relevance. Use your own judged corpus and inject the embedding
+backend you intend to deploy; see [the benchmark guide](docs/benchmarks.rst).

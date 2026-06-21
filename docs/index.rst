@@ -331,6 +331,7 @@ Contents
    :caption: API Reference
 
    api
+   benchmarks
 
 .. toctree::
    :maxdepth: 2
