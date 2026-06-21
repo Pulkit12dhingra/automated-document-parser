@@ -1,7 +1,7 @@
 """Retrieval primitives and pluggable search integrations."""
 
 from .chunking import chunk_document_by_tokens
-from .embeddings import HashingEmbedder
+from .embeddings import HashingEmbedder, OpenAICompatibleEmbedder
 from .evaluation import (
     evaluate_retrieval,
     mean_reciprocal_rank,
@@ -21,6 +21,7 @@ __all__ = [
     "HashingEmbedder",
     "HybridRetriever",
     "InMemoryVectorStore",
+    "OpenAICompatibleEmbedder",
     "Reranker",
     "RetrievalResult",
     "SQLiteVectorStore",
