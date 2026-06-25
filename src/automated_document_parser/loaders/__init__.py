@@ -10,12 +10,14 @@ from .file_load import (
 )
 from .file_loaders import FileLoader, load_document
 from .pdf_load import PDFLoader, PDFLoaderMethod, load_pdf
+from .security import FileResourceLimits
 
 __all__ = [
     "BaseFileLoader",
     "CSVFileLoader",
     "DOCXFileLoader",
     "FileLoader",
+    "FileResourceLimits",
     "HTMLFileLoader",
     "JSONFileLoader",
     "PDFLoader",

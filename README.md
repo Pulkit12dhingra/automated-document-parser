@@ -307,6 +307,41 @@ MIT License - see LICENSE file for details.
 ## Contributing
 
 Contributions are welcome! Please feel free to submit a Pull Request.
+## Input safety and prompt injection
+
+Local file loading applies preflight resource limits by default: files up to
+100 MiB, and DOCX archives up to 10,000 members, 512 MiB uncompressed, and a
+1,000:1 per-member compression ratio. Configure tighter limits for a service
+that accepts user uploads:
+
+```python
+from automated_document_parser import DocumentProcessor, FileResourceLimits
+
+processor = DocumentProcessor()
+result = processor.process(
+    "customer-upload.docx",
+    resource_limits=FileResourceLimits(
+        max_file_size_bytes=25 * 1024 * 1024,
+        max_docx_uncompressed_bytes=100 * 1024 * 1024,
+        max_docx_members=2_000,
+        max_docx_compression_ratio=200,
+    ),
+)
+```
+
+Set an individual limit to `None` to disable only that cap. Passing
+`resource_limits=None` disables all preflight limits and is not recommended for
+untrusted uploads. These checks are not a malware scanner or a substitute for
+process/container isolation, CPU and memory limits, and parser timeouts.
+
+Extracted document text is untrusted data. A PDF, OCR result, HTML page, or
+text file may contain prompt-injection instructions such as requests to reveal
+secrets or invoke tools. The parser does not execute those instructions and
+does not attempt to classify or neutralize prompt injection. If content is sent
+to an LLM, keep it separate from system/developer instructions, enforce tool
+permissions in application code, use least-privilege credentials, and require
+approval for consequential actions. See [the security policy](SECURITY.md).
+
 ## Hybrid retrieval
 
 The retrieval module combines dependency-free BM25 search with optional vector
