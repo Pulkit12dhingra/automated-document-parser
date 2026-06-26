@@ -68,3 +68,14 @@ organizational data-handling requirements, retention settings, regional
 processing, and contractual terms before sending confidential or regulated
 content to a hosted embedding endpoint. Embeddings should be treated as
 sensitive derived data and protected accordingly.
+
+## Dependency advisories
+
+The repository's Dependency Security Audit workflow resolves the latest compatible
+versions across all optional dependency groups and checks them for known
+advisories weekly and when dependency metadata changes. It runs across the
+supported Python versions and uploads CycloneDX SBOM artifacts for review. The
+checked-in `requirements.txt` is a Python 3.11-compatible pinned development/test
+snapshot with package hashes; it is refreshed when selected development and
+backend dependencies are updated. Review advisory severity and fix versions
+before release rather than suppressing findings wholesale.

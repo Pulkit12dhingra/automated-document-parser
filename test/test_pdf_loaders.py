@@ -151,7 +151,7 @@ class TestUnstructuredPDFLoader:
         """Returns correct install command."""
         loader = UnstructuredPDFLoader("test.pdf")
         cmd = loader.get_install_command()
-        assert "langchain-unstructured" in cmd
+        assert "pdf-unstructured" in cmd
 
     @pytest.mark.skipif(
         not HAS_UNSTRUCTURED, reason="langchain_unstructured not installed"
@@ -167,7 +167,9 @@ class TestUnstructuredPDFLoader:
         docs = loader.load()
 
         assert len(docs) == 1
-        mock_unstructured_loader.assert_called_once_with(["test.pdf"])
+        mock_unstructured_loader.assert_called_once_with(
+            ["test.pdf"], api_key="test-key", partition_via_api=True
+        )
 
     @pytest.mark.skipif(
         not HAS_UNSTRUCTURED, reason="langchain_unstructured not installed"
@@ -184,19 +186,18 @@ class TestUnstructuredPDFLoader:
         docs = loader.load()
 
         assert len(docs) == 1
+        mock_unstructured_loader.assert_called_once_with(
+            ["test.pdf"], api_key="env-key", partition_via_api=True
+        )
 
     @pytest.mark.skipif(
         not HAS_UNSTRUCTURED, reason="langchain_unstructured not installed"
     )
     @patch.dict("os.environ", {}, clear=True)
-    @patch(
-        "langchain_unstructured.UnstructuredLoader",
-        side_effect=ImportError("No module"),
-    )
-    def test_load_missing_api_key(self, mock_loader):
-        """Raises ImportError when dependencies missing."""
+    def test_load_missing_api_key(self):
+        """Raises a clear configuration error when the API key is absent."""
         loader = UnstructuredPDFLoader("test.pdf")
-        with pytest.raises(ImportError):
+        with pytest.raises(ValueError, match="UNSTRUCTURED_API_KEY not found"):
             loader.load()
 
 
