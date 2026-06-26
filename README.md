@@ -306,7 +306,7 @@ MIT License - see LICENSE file for details.
 
 ## Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+Contributions are welcome! Please feel free to submit a Pull Request. Before creating a release tag, follow [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md); normal merges do not publish a package.
 ## Input safety and prompt injection
 
 Local file loading applies preflight resource limits by default: files up to
