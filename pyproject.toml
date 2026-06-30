@@ -40,7 +40,7 @@ pdf-layout = ["pdfplumber>=0.11,<1.0"]
 ocr = ["pdfplumber>=0.11,<1.0", "pytesseract>=0.3.13,<1.0", "Pillow>=10.1", "pypdfium2>=4.30"]
 pdf-images = ["pdfplumber>=0.11,<1.0", "Pillow>=10.1", "pypdfium2>=4.30"]
 pdfium = ["langchain-community>=0.4.2,<1.0", "pypdfium2>=4.30"]
-pymupdf = ["langchain-community>=0.4.2,<1.0", "pymupdf>=2.2"]
+pymupdf = ["langchain-community>=0.4.2,<1.0", "pymupdf>=1.24,<2.2"]
 pymupdf4llm = ["langchain-pymupdf4llm"]
 pdf-unstructured = ["langchain-unstructured>=1.0.1,<2.0"]
 textract = [
@@ -77,7 +77,7 @@ all = [
     "pytesseract>=0.3.13,<1.0",
     "Pillow>=10.1",
     "pypdfium2>=4.30",
-    "pymupdf>=2.2",
+    "pymupdf>=1.24,<2.2",
     "langchain-pymupdf4llm",
     "langchain-unstructured>=1.0.1,<2.0",
     "boto3>=1.44.12",
