@@ -1,6 +1,13 @@
 """Automated Document Parser - Intelligent document loading for LangChain."""
 
 from .core import DocumentParser
+from .ingestion import (
+    BatchIngestionResult,
+    DocumentIngestionPipeline,
+    IngestionConfig,
+    IngestionFailure,
+    IngestionResult,
+)
 from .intelligence import (
     ClassificationCandidate,
     DocumentClassification,
@@ -52,10 +59,12 @@ from .transformation import (
 __version__ = "0.2.0"
 __all__ = [
     "BM25Index",
+    "BatchIngestionResult",
     "ClassificationCandidate",
     "DocumentChunk",
     "DocumentClassification",
     "DocumentElement",
+    "DocumentIngestionPipeline",
     "DocumentIntelligence",
     "DocumentParser",
     "DocumentProcessor",
@@ -70,6 +79,9 @@ __all__ = [
     "HashingEmbedder",
     "HybridRetriever",
     "InMemoryVectorStore",
+    "IngestionConfig",
+    "IngestionFailure",
+    "IngestionResult",
     "OpenAICompatibleEmbedder",
     "PIIMatch",
     "ParsedDocument",

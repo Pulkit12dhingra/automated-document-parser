@@ -159,6 +159,121 @@ class SQLiteVectorStore:
                 self._connection.rollback()
                 raise
 
+    def replace_source(
+        self,
+        chunks: Sequence[DocumentChunk],
+        vectors: Sequence[Sequence[float]],
+        *,
+        source: str,
+    ) -> None:
+        """Atomically replace one source and its vectors.
+
+        Existing rows for other sources retain their embedding dimension. A
+        source can be replaced with a new dimension only when no other indexed
+        source depends on the previous dimension.
+        """
+        if len(chunks) != len(vectors):
+            raise ValueError("Each chunk must have exactly one vector")
+        if any(chunk.source != source for chunk in chunks):
+            raise ValueError("all replacement chunks must belong to source")
+
+        prepared = []
+        dimensions: int | None = None
+        for chunk, vector in zip(chunks, vectors, strict=True):
+            values = self._validated_vector(vector)
+            if dimensions is None:
+                dimensions = len(values)
+            elif len(values) != dimensions:
+                raise ValueError("All vectors must have the same dimensions")
+            prepared.append(
+                (
+                    chunk_identity(chunk),
+                    chunk.content,
+                    chunk.chunk_index,
+                    chunk.source,
+                    chunk.start_offset,
+                    chunk.end_offset,
+                    json.dumps(chunk.page_numbers),
+                    json.dumps(chunk.element_indices),
+                    json.dumps(chunk.element_types),
+                    json.dumps(chunk.metadata, ensure_ascii=False, allow_nan=False),
+                    json.dumps(values, allow_nan=False),
+                    len(values),
+                )
+            )
+
+        with self._lock:
+            self._ensure_open()
+            try:
+                self._connection.execute("BEGIN IMMEDIATE")
+                existing = self._connection.execute(
+                    "SELECT DISTINCT dimensions FROM document_vectors WHERE source != ?",
+                    (source,),
+                ).fetchall()
+                if (
+                    dimensions is not None
+                    and existing
+                    and any(row[0] != dimensions for row in existing)
+                ):
+                    raise ValueError(
+                        "Embedding dimensions must match vectors for other sources"
+                    )
+                self._connection.execute(
+                    "DELETE FROM document_vectors WHERE source = ?", (source,)
+                )
+                if prepared:
+                    self._connection.executemany(
+                        """
+                        INSERT INTO document_vectors (
+                            chunk_id, content, chunk_index, source, start_offset,
+                            end_offset, page_numbers, element_indices, element_types,
+                            metadata, embedding, dimensions
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(chunk_id) DO UPDATE SET
+                            content=excluded.content, chunk_index=excluded.chunk_index,
+                            source=excluded.source, start_offset=excluded.start_offset,
+                            end_offset=excluded.end_offset, page_numbers=excluded.page_numbers,
+                            element_indices=excluded.element_indices, element_types=excluded.element_types,
+                            metadata=excluded.metadata, embedding=excluded.embedding,
+                            dimensions=excluded.dimensions
+                        """,
+                        prepared,
+                    )
+                self._connection.commit()
+            except Exception:
+                self._connection.rollback()
+                raise
+
+    def list_chunks(self, *, source: str | None = None) -> tuple[DocumentChunk, ...]:
+        """Load indexed chunk records without their embedding payloads."""
+        query = (
+            "SELECT content, chunk_index, source, start_offset, end_offset, "
+            "page_numbers, element_indices, element_types, metadata "
+            "FROM document_vectors"
+        )
+        parameters: tuple[str, ...] = ()
+        if source is not None:
+            query += " WHERE source = ?"
+            parameters = (source,)
+        query += " ORDER BY source, chunk_index"
+        with self._lock:
+            self._ensure_open()
+            rows = self._connection.execute(query, parameters).fetchall()
+        return tuple(
+            DocumentChunk(
+                content=row[0],
+                chunk_index=row[1],
+                source=row[2],
+                start_offset=row[3],
+                end_offset=row[4],
+                page_numbers=tuple(json.loads(row[5])),
+                element_indices=tuple(json.loads(row[6])),
+                element_types=tuple(json.loads(row[7])),
+                metadata=json.loads(row[8]),
+            )
+            for row in rows
+        )
+
     def search(
         self,
         vector: Sequence[float],

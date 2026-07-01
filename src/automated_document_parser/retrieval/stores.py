@@ -38,6 +38,36 @@ class InMemoryVectorStore:
             for chunk, vector in zip(chunks, vectors, strict=True)
         )
 
+    def replace_source(
+        self,
+        chunks: Sequence[DocumentChunk],
+        vectors: Sequence[Sequence[float]],
+        *,
+        source: str,
+    ) -> None:
+        """Atomically replace all in-memory vectors for one source."""
+        if len(chunks) != len(vectors):
+            raise ValueError("Each chunk must have exactly one vector")
+        if any(chunk.source != source for chunk in chunks):
+            raise ValueError("all replacement chunks must belong to source")
+        if vectors and any(len(vector) != len(vectors[0]) for vector in vectors):
+            raise ValueError("All vectors must have the same dimensions")
+        prepared = [
+            (chunk, tuple(float(value) for value in vector))
+            for chunk, vector in zip(chunks, vectors, strict=True)
+        ]
+        retained = [item for item in self._items if item[0].source != source]
+        self._items = retained + prepared
+
+    def list_chunks(self) -> tuple[DocumentChunk, ...]:
+        """Return indexed chunks in deterministic source/chunk order."""
+        return tuple(
+            chunk
+            for chunk, _ in sorted(
+                self._items, key=lambda item: (item[0].source, item[0].chunk_index)
+            )
+        )
+
     def search(
         self, vector: Sequence[float], k: int
     ) -> list[tuple[DocumentChunk, float]]:
