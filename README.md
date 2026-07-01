@@ -23,6 +23,7 @@ A powerful and automated document parser built with LangChain for intelligent do
 - Evidence-linked document classification, entity recognition and schema-based extraction
 - Structure-aware chunking, conservative text normalization, duplicate detection and local PII redaction
 - A high-level `DocumentProcessor` API alongside the backwards-compatible `DocumentParser`
+- An end-to-end ingestion pipeline for normalization, optional PII redaction, intelligence, chunking, embeddings and persistent indexing
 - Configurable PDF backends, including layout-aware extraction of headings, paragraphs, tables and source coordinates
 - Optional integrations for OCR, tables and AI workloads
 - Batch processing, explicit error handling and JSON serialisation
@@ -291,6 +292,7 @@ automated_document_parser/
 │   └── file_loaders.py     # Main orchestrator
 ├── core.py                 # Backwards-compatible DocumentParser API
 ├── processor.py            # Recommended DocumentProcessor API
+├── ingestion.py            # End-to-end ingestion orchestration
 ├── models.py                # ParsedDocument and DocumentElement models
 ├── intelligence/            # Classification, entities and evidence-linked extraction
 └── transformation/          # Chunking, normalization, deduplication and privacy
@@ -341,6 +343,38 @@ does not attempt to classify or neutralize prompt injection. If content is sent
 to an LLM, keep it separate from system/developer instructions, enforce tool
 permissions in application code, use least-privilege credentials, and require
 approval for consequential actions. See [the security policy](SECURITY.md).
+
+## Production document ingestion
+
+`DocumentIngestionPipeline` composes the existing modules into a repeatable ingestion workflow. It is provider-neutral: inject the embedding backend and vector store that match your deployment. Without an embedder, it still performs parsing, normalization, optional redaction, classification, entity extraction and chunking, and supports lexical BM25 search.
+
+```python
+from automated_document_parser import (
+    DocumentIngestionPipeline,
+    IngestionConfig,
+    OpenAICompatibleEmbedder,
+    SQLiteVectorStore,
+)
+
+embedder = OpenAICompatibleEmbedder(model="text-embedding-3-small")
+with SQLiteVectorStore("document-index.sqlite3") as store:
+    pipeline = DocumentIngestionPipeline(
+        config=IngestionConfig(
+            pdf_loader_method="pdfplumber-layout",
+            redact_pii=True,
+            max_chars=1200,
+            overlap=120,
+        ),
+        embedder=embedder,
+        vector_store=store,
+    )
+    result = pipeline.ingest("invoice.pdf")
+    print(result.classification.label, result.stage_durations_ms)
+    for hit in pipeline.search("invoice total", k=5):
+        print(hit.chunk.source, hit.chunk.page_numbers, hit.chunk.content)
+```
+
+For multiple sources, `pipeline.ingest_many(paths)` continues after individual failures and returns successful results plus typed failure summaries. Set `strict=True` to stop at the first failure. The pipeline fingerprints normalized (and, when enabled, redacted) content and reports per-stage timings. Redaction is opt-in; when enabled, classification, extraction, chunking and embeddings all operate on the redacted representation. The built-in SQLite and in-memory stores replace prior chunks for the same source; custom vector stores should implement the optional `replace_source(chunks, vectors, source=...)` method for the same update semantics. Without that method, the pipeline falls back to the adapter's `add` method. This is text-level redaction and does not sanitize the original PDF or image artifacts; apply the source-artifact controls described in [Document Transformation and Privacy](#document-transformation-and-privacy) before distributing files.
 
 ## Hybrid retrieval
 

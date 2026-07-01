@@ -3,6 +3,30 @@ API Reference
 
 This page contains the complete API reference for the Automated Document Parser package.
 
+Production Ingestion Pipeline
+-----------------------------
+
+.. autoclass:: automated_document_parser.ingestion.DocumentIngestionPipeline
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. autoclass:: automated_document_parser.ingestion.IngestionConfig
+   :members:
+   :undoc-members:
+
+.. autoclass:: automated_document_parser.ingestion.IngestionResult
+   :members:
+   :undoc-members:
+
+.. autoclass:: automated_document_parser.ingestion.BatchIngestionResult
+   :members:
+   :undoc-members:
+
+.. autoclass:: automated_document_parser.ingestion.IngestionFailure
+   :members:
+   :undoc-members:
+
 Core Module
 -----------
 

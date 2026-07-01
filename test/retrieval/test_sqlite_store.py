@@ -230,3 +230,14 @@ def test_embedding_provider_contract_rejects_invalid_query_vector():
     retriever = HybridRetriever(sample_chunks(), embedder=InvalidQuery())
     with pytest.raises(ValueError, match="finite"):
         retriever.search("invoice")
+
+
+def test_sqlite_replace_source_is_atomic_on_dimension_conflict(tmp_path):
+    first, second = sample_chunks()
+    with SQLiteVectorStore(tmp_path / "replace-dimension.sqlite3") as store:
+        store.add([first, second], [[1.0, 0.0], [0.0, 1.0]])
+        with pytest.raises(ValueError, match="other sources"):
+            store.replace_source([first], [[1.0, 0.0, 0.0]], source=first.source)
+        assert len(store) == 2
+        assert store.list_chunks(source=first.source)[0].content == first.content
+        assert store.list_chunks(source=second.source)[0].content == second.content
