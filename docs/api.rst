@@ -27,6 +27,24 @@ Production Ingestion Pipeline
    :members:
    :undoc-members:
 
+Command-Line Interface
+----------------------
+
+.. automodule:: automated_document_parser.cli
+   :members:
+   :undoc-members:
+
+HTTP API and Durable Jobs
+-------------------------
+
+.. automodule:: automated_document_parser.api
+   :members:
+   :undoc-members:
+
+.. automodule:: automated_document_parser.jobs
+   :members:
+   :undoc-members:
+
 Core Module
 -----------
 

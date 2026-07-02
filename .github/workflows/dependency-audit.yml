@@ -35,7 +35,7 @@ jobs:
 
       - name: Resolve the latest compatible versions across all extras
         run: |
-          uv pip compile pyproject.toml --upgrade --python-version ${{ matrix.python-version }} --generate-hashes --extra all --extra dev --extra docs --output-file /tmp/requirements-all.txt > /dev/null
+          uv pip compile pyproject.toml --upgrade --python-version ${{ matrix.python-version }} --generate-hashes --extra all --extra api --extra dev --extra docs --output-file /tmp/requirements-all.txt > /dev/null
 
       - name: Audit all optional dependency groups and generate an SBOM
         run: |
