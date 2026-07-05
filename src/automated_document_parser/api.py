@@ -1,6 +1,10 @@
 """Optional FastAPI application for durable document ingestion and search."""
 
 import hmac
+import logging
+import re
+import time
+import uuid
 from collections.abc import Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -8,6 +12,10 @@ from typing import Any
 
 from .ingestion import DocumentIngestionPipeline
 from .jobs import IngestionWorker, SQLiteJobStore
+from .logging_config import correlation_context
+
+logger = logging.getLogger(__name__)
+_REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 
 
 def create_app(
@@ -121,6 +129,42 @@ def create_app(
     app.state.allowed_roots = roots
 
     @app.middleware("http")
+    async def request_observability(request, call_next):
+        supplied_id = request.headers.get("X-Request-ID", "")
+        request_id = (
+            supplied_id
+            if _REQUEST_ID_PATTERN.fullmatch(supplied_id)
+            else uuid.uuid4().hex
+        )
+        started = time.perf_counter()
+        with correlation_context(request_id):
+            try:
+                response = await call_next(request)
+            except Exception:
+                logger.exception(
+                    "HTTP request failed",
+                    extra={
+                        "event": "http_request_failed",
+                        "http_method": request.method,
+                        "http_path": request.url.path,
+                        "duration_ms": round((time.perf_counter() - started) * 1000, 3),
+                    },
+                )
+                raise
+            response.headers["X-Request-ID"] = request_id
+            logger.info(
+                "HTTP request completed",
+                extra={
+                    "event": "http_request_completed",
+                    "http_method": request.method,
+                    "http_path": request.url.path,
+                    "http_status": response.status_code,
+                    "duration_ms": round((time.perf_counter() - started) * 1000, 3),
+                },
+            )
+            return response
+
+    @app.middleware("http")
     async def authenticate(request, call_next):
         content_length = request.headers.get("content-length")
         if content_length is not None:
@@ -161,6 +205,14 @@ def create_app(
         """Queue one allowed local document for background ingestion."""
         source = validate_source(payload.source)
         job = job_store.enqueue(source)
+        logger.info(
+            "Ingestion job enqueued",
+            extra={
+                "event": "job_enqueued",
+                "job_id": job.id,
+                "source_name": source.name,
+            },
+        )
         return JSONResponse(
             status_code=202,
             content=job.to_dict(),

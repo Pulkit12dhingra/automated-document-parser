@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import math
 import time
 from collections.abc import Iterable, Mapping
@@ -20,6 +21,8 @@ from .processor import DocumentProcessor
 from .retrieval import EmbeddingBackend, HybridRetriever, InMemoryVectorStore
 from .retrieval.models import RetrievalResult, VectorStore
 from .transformation.models import DocumentChunk, RedactionResult
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,7 +149,12 @@ class DocumentIngestionPipeline:
         Exceptions are propagated so callers can apply their own retry policy.
         """
         source_path = str(Path(source).expanduser().resolve())
+        source_name = Path(source_path).name
         timings: dict[str, float] = {}
+        logger.info(
+            "Document ingestion started",
+            extra={"event": "ingestion_started", "source_name": source_name},
+        )
 
         started = time.perf_counter()
         document = self.processor.process(
@@ -279,6 +287,20 @@ class DocumentIngestionPipeline:
             self._chunks[f"{chunk.source}:{chunk.chunk_index}"] = chunk
         self._retriever = None
         timings["total"] = round(sum(timings.values()), 3)
+        logger.info(
+            "Document ingestion completed",
+            extra={
+                "event": "ingestion_completed",
+                "source_name": source_name,
+                "ingestion_id": ingestion_id,
+                "content_sha256": content_digest,
+                "chunk_count": len(chunks),
+                "embedded_chunks": embedded_chunks,
+                "stored_chunks": stored_chunks,
+                "stage_durations_ms": dict(timings),
+                "duration_ms": timings["total"],
+            },
+        )
         return IngestionResult(
             ingestion_id=ingestion_id,
             source=document.source,
@@ -319,6 +341,14 @@ class DocumentIngestionPipeline:
                     )
                 )
             except Exception as exc:
+                logger.error(
+                    "Document ingestion failed",
+                    extra={
+                        "event": "ingestion_failed",
+                        "source_name": Path(source).name,
+                        "error_type": type(exc).__name__,
+                    },
+                )
                 if strict:
                     raise
                 failures.append(
