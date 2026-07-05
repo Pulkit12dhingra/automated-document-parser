@@ -387,7 +387,7 @@ export ADP_API_KEY="replace-with-a-long-random-secret"
 adp serve --host 0.0.0.0 --allowed-root ./documents
 ```
 
-When configured, all routes except `/healthz` require the `X-API-Key` header. `/healthz` reports worker liveness and queue counts. The API provides:
+When configured, all routes except `/healthz` and `/readyz` require the `X-API-Key` header. The Prometheus `/metrics` endpoint remains protected. `/healthz` is a lightweight process liveness probe; `/readyz` checks dependencies and worker readiness. The API provides:
 
 | Method and route | Purpose |
 |---|---|
@@ -398,7 +398,11 @@ When configured, all routes except `/healthz` require the `X-API-Key` header. `/
 | `POST /v1/jobs/{job_id}/retry` | Manually retry a terminal failed job |
 | `POST /v1/worker/pause` / `resume` | Pause new claims or resume the worker |
 | `GET /v1/search?q=invoice&limit=5` | Search the persistent index and return chunk provenance |
-| `GET /healthz` | Liveness, worker state and queued/running/succeeded/failed counts |
+| `GET /healthz` | Lightweight process liveness probe |
+| `GET /readyz` | Job-store, vector-store and managed-worker readiness |
+| `GET /metrics` | Prometheus metrics (API-key protected when authentication is enabled) |
+
+The HTTP service exposes /healthz as a lightweight liveness probe, /readyz for job-store, vector-store and active managed-worker readiness, and /metrics in Prometheus text exposition format. Metrics cover HTTP request totals (adp_http_requests_total) and latency histograms (adp_http_request_duration_seconds), accepted ingestion jobs (adp_ingestion_jobs_enqueued_total), durable queue-state counts (adp_ingestion_jobs) and worker running/paused state. The metrics endpoint follows the same API-key authentication policy as other protected API routes. Install the api extra to enable the API and metrics dependencies.
 
 The CLI emits structured JSON logs to stderr by default. Set `--log-level` to `debug`, `info`, `warning`, `error` or `critical` on `inspect`, `ingest`, `search` and `serve`. API responses include an `X-Request-ID`; a valid caller-supplied ID is preserved, otherwise the service generates one. Request logs carry the request ID; the enqueue event links that request to a job ID, which is then used to correlate the background worker and ingestion-stage logs. Logs include event names, request status/latency, ingestion stage durations and job lifecycle events; document text, request bodies and query strings are not logged by these observability events.
 
