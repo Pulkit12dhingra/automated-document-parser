@@ -20,6 +20,7 @@ All notable changes to this project are documented here.
 ## [0.2.0] - Unreleased
 
 ### Added
+- Add local-first SQLite backup and restore commands using SQLite online backup, SHA-256 manifests, integrity validation, atomic staging and configurable retention.
 - End-to-end document ingestion orchestration with configurable normalization, optional PII redaction, classification, entity/schema extraction, structure-aware chunking, embeddings and vector indexing.
 - Sequential batch ingestion with per-source failure reporting and stage-level timing metrics.
 - Source replacement and chunk hydration in built-in vector stores to support repeatable indexing and retrieval after reopening SQLite.

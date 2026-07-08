@@ -455,6 +455,7 @@ Contents
    :caption: Additional Resources
 
    monitoring
+   backup_restore
    GitHub Repository <https://github.com/Pulkit12dhingra/automated-document-parser>
 
 Indices and tables

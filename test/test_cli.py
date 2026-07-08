@@ -140,3 +140,64 @@ def test_all_cli_commands_accept_configurable_log_levels():
     for arguments in cases:
         parsed = parser.parse_args(arguments)
         assert parsed.log_level in {"debug", "warning", "error", "critical"}
+
+
+def test_backup_and_restore_cli_round_trip(tmp_path, capsys):
+    from automated_document_parser.jobs import SQLiteJobStore
+    from automated_document_parser.retrieval import SQLiteVectorStore
+
+    index = tmp_path / "index.sqlite3"
+    jobs = tmp_path / "jobs.sqlite3"
+    with SQLiteVectorStore(index), SQLiteJobStore(jobs) as job_store:
+        job = job_store.enqueue("/docs/cli.txt")
+    backup_root = tmp_path / "backups"
+    assert (
+        main(
+            [
+                "backup",
+                "--database",
+                str(index),
+                "--jobs-database",
+                str(jobs),
+                "--destination",
+                str(backup_root),
+            ]
+        )
+        == 0
+    )
+    backup_payload = json.loads(capsys.readouterr().out)
+    assert backup_payload["databases"] == ["index", "jobs"]
+
+    target = tmp_path / "restored"
+    assert main(["restore", backup_payload["backup"], "--target-dir", str(target)]) == 0
+    restore_payload = json.loads(capsys.readouterr().out)
+    assert set(restore_payload["databases"]) == {"index", "jobs"}
+    with SQLiteJobStore(target / "jobs.sqlite3") as restored_jobs:
+        assert restored_jobs.get(job.id) is not None
+
+
+def test_restore_cli_refuses_existing_target(tmp_path, capsys):
+    from automated_document_parser.jobs import SQLiteJobStore
+
+    jobs = tmp_path / "jobs.sqlite3"
+    with SQLiteJobStore(jobs):
+        pass
+    assert (
+        main(
+            [
+                "backup",
+                "--database",
+                str(tmp_path / "missing.sqlite3"),
+                "--jobs-database",
+                str(jobs),
+                "--destination",
+                str(tmp_path / "backups"),
+            ]
+        )
+        == 0
+    )
+    backup = json.loads(capsys.readouterr().out)["backup"]
+    target = tmp_path / "existing"
+    target.mkdir()
+    assert main(["restore", backup, "--target-dir", str(target)]) == 1
+    assert "refusing to overwrite" in capsys.readouterr().err
