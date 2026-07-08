@@ -89,3 +89,6 @@ uv.lock
 docs/_build/
 docs/_autosummary/
 
+
+# Local Compose secrets
+.secrets/

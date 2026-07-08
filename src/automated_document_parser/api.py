@@ -195,6 +195,11 @@ def create_app(
                 )
         if api_key is not None and request.url.path not in {"/healthz", "/readyz"}:
             supplied = request.headers.get("X-API-Key", "")
+            if not supplied:
+                authorization = request.headers.get("Authorization", "")
+                scheme, separator, credential = authorization.partition(" ")
+                if separator and scheme.lower() == "bearer":
+                    supplied = credential.strip()
             if not hmac.compare_digest(supplied, api_key):
                 return JSONResponse(
                     status_code=401,
