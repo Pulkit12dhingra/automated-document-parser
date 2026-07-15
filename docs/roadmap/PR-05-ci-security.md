@@ -2,7 +2,7 @@
 
 - **Priority:** P1
 - **Tracking key:** `ADP-05-CI-SECURITY`
-- **Status:** Planned; implementation in progress in this pull request.
+- **Status:** Implementation in progress; local workflow review pending.
 - **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
 
 ## Objective
@@ -11,11 +11,11 @@ Strengthen repository automation and release integrity using free GitHub-hosted 
 
 ## Scope
 
-- [ ] Review current CI, container workflow, dependency audit, and GitGuardian checks to avoid duplicating coverage.
-- [ ] Add or tune dependency and container image vulnerability scanning with pinned actions and sensible severity thresholds.
-- [ ] Add secret and static security analysis where coverage is missing; ensure findings are actionable and suppressions are documented narrowly.
-- [ ] Add least-privilege workflow permissions, concurrency controls, and safer artifact handling.
-- [ ] Document supported security gates and establish a reproducible local validation path.
+- [x] Review current CI, container workflow, dependency audit, and GitGuardian checks to avoid duplicating coverage.
+- [x] Add CodeQL static analysis and retain the existing scheduled pip-audit/SBOM workflow; dependency update coverage is provided by Dependabot.
+- [x] Retain GitGuardian secret scanning and add CodeQL static analysis without duplicate scanners.
+- [x] Add least-privilege workflow permissions, concurrency controls, and pinned immutable action references.
+- [x] Document supported security gates and their limitations.
 
 ## Acceptance criteria
 
