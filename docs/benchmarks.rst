@@ -44,3 +44,27 @@ fingerprint, and relevance-judgement version alongside every result. Evaluate
 retrieval quality and operational factors such as latency, cost, throughput,
 index build time, and update behavior separately. Do not select a model based
 on the bundled sample dataset.
+
+
+End-to-end ingestion and queue benchmark
+----------------------------------------
+
+The pipeline benchmark measures synthetic text-document parsing, schema
+extraction, classification, chunking, hashing embeddings, indexing, retrieval,
+SQLite queue enqueue/claim throughput and Python-traced peak memory. It records
+Python/platform/workload metadata and p50/p95/p99 latency percentiles.
+
+Run it from the repository root:
+
+.. code-block:: bash
+
+   python -m benchmarks.run_pipeline_benchmark \
+     --documents 100 --document-chars 4096 --queue-concurrency 4 \
+     --output pipeline-benchmark.json
+
+The input corpus is generated locally and contains no private documents. The
+queue test uses one SQLite store instance with bounded thread concurrency; it
+does not imply multi-host or multi-process scalability. The benchmark does not
+measure OCR or hosted model latency. Compare reports only when hardware, Python,
+workload and configuration are comparable. Timings are observational and are
+not enforced as brittle wall-clock thresholds in normal CI.

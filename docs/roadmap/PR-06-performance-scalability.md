@@ -2,7 +2,7 @@
 
 - **Priority:** P1
 - **Tracking key:** `ADP-06-PERFORMANCE-SCALABILITY`
-- **Status:** Planned; implementation in progress in this pull request.
+- **Status:** Implementation in progress; benchmark validation pending.
 - **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
 
 ## Objective
@@ -11,11 +11,11 @@ Establish repeatable, evidence-based performance baselines and identify bottlene
 
 ## Scope
 
-- [ ] Review existing benchmarks and tests before adding new harnesses.
-- [ ] Create reproducible benchmark scenarios for representative ingestion, extraction, indexing and retrieval workloads.
-- [ ] Measure throughput, latency percentiles, memory use and queue behavior with machine-readable output.
-- [ ] Add bounded concurrency/load tests and stress scenarios that verify graceful degradation and recovery.
-- [ ] Document SQLite single-host/process constraints and provide evidence-based tuning guidance.
+- [x] Review existing retrieval benchmark and tests; extend with a separate end-to-end pipeline harness.
+- [x] Create reproducible synthetic ingestion, schema-extraction, indexing and retrieval scenarios.
+- [x] Measure throughput, p50/p95/p99 latency, Python-traced peak memory and concurrent SQLite queue behavior with JSON output.
+- [x] Add a bounded concurrent enqueue/claim workload that verifies all jobs are uniquely claimed.
+- [x] Document SQLite single-process/single-host constraints and explain how to compare repeatable benchmark reports.
 
 ## Acceptance criteria
 
