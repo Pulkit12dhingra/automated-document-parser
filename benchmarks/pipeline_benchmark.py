@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import platform
 import tempfile
 import time
@@ -140,12 +141,20 @@ def run_pipeline_benchmark(
         _, peak_bytes = tracemalloc.get_traced_memory()
     tracemalloc.stop()
 
+    try:
+        memory_total_bytes = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    except (AttributeError, OSError, ValueError):
+        memory_total_bytes = None
+
     return {
         "benchmark_version": 1,
         "environment": {
             "python": platform.python_version(),
             "platform": platform.platform(),
             "machine": platform.machine(),
+            "processor": platform.processor() or None,
+            "logical_cpu_count": os.cpu_count(),
+            "memory_total_bytes": memory_total_bytes,
         },
         "workload": {
             "documents": document_count,

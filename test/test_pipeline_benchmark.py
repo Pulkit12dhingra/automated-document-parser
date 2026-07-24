@@ -18,6 +18,7 @@ def test_pipeline_benchmark_reports_ingestion_retrieval_queue_and_memory():
     assert report["queue"]["enqueued"] == report["queue"]["claimed"] == 3
     assert report["memory"]["tracemalloc_peak_bytes"] > 0
     assert report["environment"]["python"]
+    assert report["environment"]["logical_cpu_count"] >= 1
 
 
 @pytest.mark.parametrize(
