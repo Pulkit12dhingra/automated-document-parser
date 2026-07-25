@@ -2,7 +2,7 @@
 
 - **Priority:** P1
 - **Tracking key:** `ADP-06-PERFORMANCE-SCALABILITY`
-- **Status:** Implementation and local baseline complete; GitHub CI pending.
+- **Status:** Implementation and recorded local baseline complete; GitHub CI pending.
 - **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
 
 ## Objective
