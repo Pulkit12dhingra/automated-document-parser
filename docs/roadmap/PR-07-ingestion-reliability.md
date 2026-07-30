@@ -2,7 +2,7 @@
 
 - **Priority:** P2
 - **Tracking key:** `ADP-07-INGESTION-RELIABILITY`
-- **Status:** Planned; implementation in progress in this pull request.
+- **Status:** Implementation complete locally; GitHub CI pending.
 - **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
 
 ## Objective
@@ -12,27 +12,27 @@ Make background ingestion resilient to transient failures, duplicate submissions
 ## Scope
 
 - [ ] Review current job store, worker lifecycle, and retry behavior before designing changes.
-- [ ] Add bounded retries with exponential backoff and jitter for classified transient failures.
-- [ ] Define terminal/dead-letter states and safe operator visibility for exhausted jobs.
-- [ ] Make enqueue/processing idempotency explicit and prevent duplicate side effects where feasible.
-- [ ] Add restart/recovery tests, retry exhaustion tests, and clear job-state transition documentation.
+- [x] Add bounded retries with exponential backoff and configurable jitter for classified transient failures.
+- [x] Define durable ``failed`` as the terminal/dead-letter state and retain operator visibility.
+- [x] Add durable SQLite idempotency keys that deduplicate repeated submissions and reject key reuse for another source.
+- [x] Extend recovery, retry, idempotency and permanent-failure tests; document job-state and recovery semantics.
 
 ## Acceptance criteria
 
-- [ ] Transient failures retry within configurable bounds; permanent failures do not retry indefinitely.
-- [ ] Exhausted jobs remain inspectable and can be safely requeued through a documented operation.
-- [ ] Duplicate submissions do not create unintended duplicate work when an idempotency key is supplied.
-- [ ] Worker restart recovers queued/running jobs according to documented semantics.
-- [ ] Tests cover state transitions and crash/restart scenarios.
+- [x] Transient I/O/timeout/connection/SQLite failures retry within capped jittered bounds; missing/forbidden files and invalid inputs fail immediately.
+- [x] Exhausted jobs remain inspectable in the durable ``failed`` dead-letter state and can be safely requeued through the existing retry operation.
+- [x] Duplicate submissions with the same idempotency key and source return the original job; key reuse for another source returns HTTP 409.
+- [x] Worker startup recovers interrupted running jobs according to remaining-attempt semantics.
+- [x] Tests cover state transitions, interrupted schema migration, idempotency replay/conflicts, permanent failure and transient retry recovery.
 
 ## Validation plan
 
-- [ ] Focused unit and integration tests
-- [ ] Full test suite and coverage review
-- [ ] Ruff lint and format checks
-- [ ] Documentation build with warnings treated as errors
+- [x] Focused unit and integration tests
+- [x] Full test suite and coverage review
+- [x] Ruff lint and format checks
+- [x] Documentation build with warnings treated as errors
 - [ ] Relevant CI/security/container checks
-- [ ] Review backward compatibility and update CHANGELOG/README as appropriate
+- [x] Review backward compatibility and update CHANGELOG/README as appropriate
 
 ## Implementation notes
 

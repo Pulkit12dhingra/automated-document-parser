@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### Added
+- Add durable ingestion idempotency keys, retry classification and jittered exponential backoff with configurable worker policy.
 - Add bounded per-client API rate limiting, structured security audit events, response security headers, and configurable CLI limits.
 - Add an opt-in Prometheus and Grafana Compose profile with provisioned operational dashboards, alert rules and persistent monitoring data.
 - Support standard Bearer-token authentication alongside the existing X-API-Key header for Prometheus scraping.
