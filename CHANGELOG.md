@@ -20,6 +20,7 @@ All notable changes to this project are documented here.
 ## [0.2.0] - Unreleased
 
 ### Added
+- Add durable ingestion idempotency keys, retry classification and jittered exponential backoff with configurable worker policy.
 - Add local-first SQLite backup and restore commands using SQLite online backup, SHA-256 manifests, integrity validation, atomic staging and configurable retention.
 - End-to-end document ingestion orchestration with configurable normalization, optional PII redaction, classification, entity/schema extraction, structure-aware chunking, embeddings and vector indexing.
 - Sequential batch ingestion with per-source failure reporting and stage-level timing metrics.
