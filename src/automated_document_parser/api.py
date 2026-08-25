@@ -228,13 +228,19 @@ def create_app(
 
         source: str = Field(min_length=1, max_length=4096)
 
+    allowed_root_paths = tuple(os.path.realpath(os.fspath(root)) for root in roots)
+
     def validate_source(source: str) -> Path:
         if not source.strip():
             raise HTTPException(status_code=422, detail="Source file does not exist")
-        candidate_text = os.path.normpath(os.path.expanduser(source))
-        for root in roots:
-            normalized_root = os.path.normcase(os.path.normpath(str(root)))
-            normalized_candidate = os.path.normcase(candidate_text)
+
+        # Canonicalize before constructing a Path or performing file operations.
+        # realpath follows symlinks, so the containment check also rejects links
+        # whose targets escape the configured roots.
+        candidate_text = os.path.realpath(os.path.expanduser(source))
+        normalized_candidate = os.path.normcase(candidate_text)
+        for root_text in allowed_root_paths:
+            normalized_root = os.path.normcase(root_text)
             root_prefix = os.path.join(normalized_root, "")
             if (
                 normalized_candidate == normalized_root
@@ -248,44 +254,20 @@ def create_app(
                 detail="Source path is outside the configured allowed roots",
             )
 
-        for root in roots:
-            try:
-                # Check lexical containment before touching the filesystem.
-                candidate.relative_to(root)
-            except ValueError:
-                continue
-            try:
-                resolved = candidate.resolve(strict=True)
-            except (OSError, RuntimeError) as exc:
-                raise HTTPException(
-                    status_code=422, detail="Source file does not exist"
-                ) from exc
-            try:
-                # Check canonical containment again to reject symlink escapes.
-                resolved.relative_to(root)
-            except ValueError:
-                continue
-            if not resolved.is_file():
-                raise HTTPException(
-                    status_code=422, detail="Source must be a regular file"
-                )
-            try:
-                size = resolved.stat().st_size
-            except OSError as exc:
-                raise HTTPException(
-                    status_code=422, detail="Source file cannot be accessed"
-                ) from exc
-            if size > max_file_size_bytes:
-                raise HTTPException(
-                    status_code=413,
-                    detail=f"Source exceeds the {max_file_size_bytes}-byte API limit",
-                )
-            return resolved
-
-        raise HTTPException(
-            status_code=403,
-            detail="Source path is outside the configured allowed roots",
-        )
+        if not candidate.is_file():
+            raise HTTPException(status_code=422, detail="Source must be a regular file")
+        try:
+            size = candidate.stat().st_size
+        except OSError as exc:
+            raise HTTPException(
+                status_code=422, detail="Source file cannot be accessed"
+            ) from exc
+        if size > max_file_size_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Source exceeds the {max_file_size_bytes}-byte API limit",
+            )
+        return candidate
 
     if worker is not None and (
         worker.job_store is not job_store or worker.pipeline is not pipeline
