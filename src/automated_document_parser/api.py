@@ -5,6 +5,7 @@ import logging
 import math
 import os
 import re
+import stat
 import time
 import uuid
 from collections import deque
@@ -254,14 +255,22 @@ def create_app(
                 detail="Source path is outside the configured allowed roots",
             )
 
-        if not candidate.is_file():
-            raise HTTPException(status_code=422, detail="Source must be a regular file")
         try:
-            size = candidate.stat().st_size
+            descriptor = os.open(
+                candidate_text,
+                os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
+            )
         except OSError as exc:
             raise HTTPException(
                 status_code=422, detail="Source file cannot be accessed"
             ) from exc
+        try:
+            file_info = os.fstat(descriptor)
+        finally:
+            os.close(descriptor)
+        if not stat.S_ISREG(file_info.st_mode):
+            raise HTTPException(status_code=422, detail="Source must be a regular file")
+        size = file_info.st_size
         if size > max_file_size_bytes:
             raise HTTPException(
                 status_code=413,
