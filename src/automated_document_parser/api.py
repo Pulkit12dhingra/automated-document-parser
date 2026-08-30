@@ -250,6 +250,8 @@ def create_app(
                 detail="Source path is outside the configured allowed roots",
             )
 
+        # Validate the opened object, not only the path checked above.
+        # O_NOFOLLOW also rejects a final-component symlink substitution.
         try:
             descriptor = os.open(
                 candidate_text,
