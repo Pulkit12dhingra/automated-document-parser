@@ -251,18 +251,12 @@ def create_app(
             )
 
         try:
-            descriptor = os.open(
-                candidate_text,
-                os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
-            )
+            with open(candidate_text, "rb") as source_file:
+                file_info = os.fstat(source_file.fileno())
         except OSError as exc:
             raise HTTPException(
                 status_code=422, detail="Source file cannot be accessed"
             ) from exc
-        try:
-            file_info = os.fstat(descriptor)
-        finally:
-            os.close(descriptor)
         if not stat.S_ISREG(file_info.st_mode):
             raise HTTPException(status_code=422, detail="Source must be a regular file")
         size = file_info.st_size
