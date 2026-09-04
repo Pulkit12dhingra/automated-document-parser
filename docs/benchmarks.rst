@@ -44,3 +44,28 @@ fingerprint, and relevance-judgement version alongside every result. Evaluate
 retrieval quality and operational factors such as latency, cost, throughput,
 index build time, and update behavior separately. Do not select a model based
 on the bundled sample dataset.
+
+
+Document intelligence quality evaluation
+----------------------------------------
+
+Run the offline synthetic evaluation corpus:
+
+.. code-block:: bash
+
+   python -m benchmarks.run_document_evaluation \
+     --output document-evaluation.json
+
+The versioned corpus at ``benchmarks/data/document_intelligence_v1.json`` is
+original synthetic text licensed CC0-1.0. Reports include dataset SHA-256,
+provenance, per-document diagnostics, character error rate, classification
+accuracy, exact normalized entity precision/recall/F1, and schema-field exact
+accuracy. The evaluator runs locally without paid APIs and does not modify the
+existing retrieval evaluation harness.
+
+Only include documents with known ground truth in the scored denominator.
+Unlabelled fields must be omitted from ``expected_fields`` rather than counted
+as misses. Before using results to choose a production model, expand the corpus
+with permission-cleared, human-reviewed examples and document each source's
+license and annotation process. OCR/table-specific metrics require a separate
+corpus with page/table ground truth.
