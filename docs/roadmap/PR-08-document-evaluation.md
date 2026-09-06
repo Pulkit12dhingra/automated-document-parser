@@ -2,7 +2,7 @@
 
 - **Priority:** P2
 - **Tracking key:** `ADP-08-DOCUMENT-EVALUATION`
-- **Status:** Implementation in progress; evaluation validation pending.
+- **Status:** Implementation and local evaluation complete; GitHub CI pending.
 - **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
 
 ## Objective
@@ -19,20 +19,20 @@ Measure extraction and document understanding quality with reproducible datasets
 
 ## Acceptance criteria
 
-- [ ] Evaluation runs offline and does not require paid APIs.
-- [ ] Metrics are appropriate to each task and include aggregate and per-case results.
-- [ ] Dataset licenses/provenance are documented and no private user documents are committed.
-- [ ] Regression comparisons are reproducible and do not make unstable assertions in normal unit CI.
-- [ ] Existing retrieval evaluation remains supported.
+- [x] Evaluation runs offline and does not require paid APIs.
+- [x] Metrics are appropriate to each task and include aggregate and per-case results.
+- [x] Dataset licenses/provenance are documented and no private user documents are committed.
+- [x] Regression comparisons are reproducible and do not make unstable assertions in normal unit CI.
+- [x] Existing retrieval evaluation remains supported.
 
 ## Validation plan
 
-- [ ] Focused unit and integration tests
-- [ ] Full test suite and coverage review
-- [ ] Ruff lint and format checks
-- [ ] Documentation build with warnings treated as errors
-- [ ] Relevant CI/security/container checks
-- [ ] Review backward compatibility and update CHANGELOG/README as appropriate
+- [x] Focused unit and integration tests
+- [x] Full test suite and coverage review
+- [x] Ruff lint and format checks
+- [x] Documentation build with warnings treated as errors
+- [ ] Relevant CI/security/container checks (rerun pending after final task-document update)
+- [x] Review backward compatibility and update CHANGELOG/README as appropriate
 
 ## Implementation notes
 
