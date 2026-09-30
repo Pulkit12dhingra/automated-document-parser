@@ -20,6 +20,7 @@ All notable changes to this project are documented here.
 ## [0.2.0] - Unreleased
 
 ### Added
+- Add a typed, dependency-free synchronous Python client for job lifecycle operations and retrieval search.
 - Add an offline, license-safe document intelligence evaluation corpus and quality metrics for text, classification, entities and schema extraction.
 - Add durable ingestion idempotency keys, retry classification and jittered exponential backoff with configurable worker policy.
 - Add local-first SQLite backup and restore commands using SQLite online backup, SHA-256 manifests, integrity validation, atomic staging and configurable retention.
