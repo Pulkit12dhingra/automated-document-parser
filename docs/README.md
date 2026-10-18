@@ -86,13 +86,28 @@ When adding new modules or functions, make sure to:
 3. Add usage examples where appropriate
 4. Rebuild docs to verify formatting: `make docs`
 
-Google Analytics
-----------------
+Google Analytics and visitor privacy
+------------------------------------
 
-The documentation site uses Google Analytics 4 through the Read the Docs theme's
-built-in integration. The measurement ID is configured once in `conf.py`; override
-it at build time with the `GOOGLE_ANALYTICS_ID` environment variable. Do not add a
-second tracking snippet to a custom template.
+The documentation site has an optional Google Analytics 4 integration. It is
+**disabled by default**: a build must provide the repository variable
+``GOOGLE_ANALYTICS_ID`` (a GA4 ``G-...`` measurement ID). Set
+``ADP_DOCS_ANALYTICS_ENABLED=false`` to disable it even when an ID is present.
+The GitHub Pages workflow reads these variables; local and pull-request builds
+normally have no measurement ID and therefore make no analytics requests.
+
+When enabled, a visitor-facing consent prompt offers **Accept analytics** and
+**Reject**. The choice is stored locally in the browser. The Google tag is not
+loaded before acceptance; rejection prevents analytics from loading. IP
+anonymisation is requested and advertising storage, ad personalisation and
+Google signals remain disabled. Visitors can clear the site-local
+``adp-docs-analytics-consent-v1`` preference to be asked again. Site operators
+must still review applicable privacy/cookie requirements and their Google
+Analytics data-retention settings before enabling tracking.
+
+Analytics is limited to the static documentation site. The parser runtime,
+API, document contents, extracted fields and ingestion jobs do not send usage
+analytics to Google. Do not add tracking identifiers or scripts to the runtime.
 
 Hosting
 -------
