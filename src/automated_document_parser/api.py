@@ -232,18 +232,16 @@ def create_app(
         if not source.strip():
             raise HTTPException(status_code=422, detail="Source file does not exist")
 
-        def is_within_allowed_root(path: str, root: Path) -> bool:
-            normalized_root = os.path.normcase(os.path.normpath(str(root)))
-            normalized_path = os.path.normcase(os.path.normpath(path))
-            root_prefix = os.path.join(normalized_root, "")
-            return normalized_path == normalized_root or normalized_path.startswith(
-                root_prefix
-            )
-
         # Reject traversal and absolute paths outside configured roots before
         # resolving them; then repeat the check after realpath to block symlinks.
         candidate = os.path.normpath(os.path.expanduser(source))
-        if not any(is_within_allowed_root(candidate, root) for root in roots):
+        if not any(
+            os.path.normcase(candidate) == os.path.normcase(str(root))
+            or os.path.normcase(candidate).startswith(
+                os.path.join(os.path.normcase(str(root)), "")
+            )
+            for root in roots
+        ):
             raise HTTPException(
                 status_code=403,
                 detail="Source path is outside the configured allowed roots",
@@ -254,7 +252,13 @@ def create_app(
             raise HTTPException(
                 status_code=422, detail="Source file does not exist"
             ) from exc
-        if not any(is_within_allowed_root(resolved, root) for root in roots):
+        if not any(
+            os.path.normcase(resolved) == os.path.normcase(str(root))
+            or os.path.normcase(resolved).startswith(
+                os.path.join(os.path.normcase(str(root)), "")
+            )
+            for root in roots
+        ):
             raise HTTPException(
                 status_code=403,
                 detail="Source path is outside the configured allowed roots",
