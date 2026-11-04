@@ -5,6 +5,7 @@ import logging
 import math
 import os
 import re
+import stat
 import time
 import uuid
 from collections import deque
@@ -228,18 +229,19 @@ def create_app(
 
         source: str = Field(min_length=1, max_length=4096)
 
+    allowed_root_paths = tuple(os.path.realpath(os.fspath(root)) for root in roots)
+
     def validate_source(source: str) -> Path:
         if not source.strip():
             raise HTTPException(status_code=422, detail="Source file does not exist")
-        candidate_text = os.path.normpath(os.path.expanduser(source))
-        for root in roots:
-            normalized_root = os.path.normcase(os.path.normpath(str(root)))
-            normalized_candidate = os.path.normcase(candidate_text)
-            root_prefix = os.path.join(normalized_root, "")
-            if (
-                normalized_candidate == normalized_root
-                or normalized_candidate.startswith(root_prefix)
-            ):
+
+        # Canonicalize before constructing a Path or performing file operations.
+        # realpath follows symlinks, so the containment check also rejects links
+        # whose targets escape the configured roots.
+        candidate_text = os.path.realpath(os.path.expanduser(source))
+        for root_text in allowed_root_paths:
+            root_prefix = os.path.join(root_text, "")
+            if candidate_text == root_text or candidate_text.startswith(root_prefix):
                 candidate = Path(candidate_text)
                 break
         else:
@@ -248,44 +250,30 @@ def create_app(
                 detail="Source path is outside the configured allowed roots",
             )
 
-        for root in roots:
-            try:
-                # Check lexical containment before touching the filesystem.
-                candidate.relative_to(root)
-            except ValueError:
-                continue
-            try:
-                resolved = candidate.resolve(strict=True)
-            except (OSError, RuntimeError) as exc:
-                raise HTTPException(
-                    status_code=422, detail="Source file does not exist"
-                ) from exc
-            try:
-                # Check canonical containment again to reject symlink escapes.
-                resolved.relative_to(root)
-            except ValueError:
-                continue
-            if not resolved.is_file():
-                raise HTTPException(
-                    status_code=422, detail="Source must be a regular file"
-                )
-            try:
-                size = resolved.stat().st_size
-            except OSError as exc:
-                raise HTTPException(
-                    status_code=422, detail="Source file cannot be accessed"
-                ) from exc
-            if size > max_file_size_bytes:
-                raise HTTPException(
-                    status_code=413,
-                    detail=f"Source exceeds the {max_file_size_bytes}-byte API limit",
-                )
-            return resolved
-
-        raise HTTPException(
-            status_code=403,
-            detail="Source path is outside the configured allowed roots",
-        )
+        # Validate the opened object, not only the path checked above.
+        # O_NOFOLLOW also rejects a final-component symlink substitution.
+        try:
+            descriptor = os.open(
+                candidate_text,
+                os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
+            )
+        except OSError as exc:
+            raise HTTPException(
+                status_code=422, detail="Source file cannot be accessed"
+            ) from exc
+        try:
+            file_info = os.fstat(descriptor)
+        finally:
+            os.close(descriptor)
+        if not stat.S_ISREG(file_info.st_mode):
+            raise HTTPException(status_code=422, detail="Source must be a regular file")
+        size = file_info.st_size
+        if size > max_file_size_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Source exceeds the {max_file_size_bytes}-byte API limit",
+            )
+        return candidate
 
     if worker is not None and (
         worker.job_store is not job_store or worker.pipeline is not pipeline
