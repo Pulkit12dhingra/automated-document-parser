@@ -1,0 +1,19 @@
+#adp-analytics-consent {
+  position: fixed;
+  z-index: 10000;
+  inset: auto 1rem 1rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid #888;
+  border-radius: .5rem;
+  background: var(--color-background-primary, #fff);
+  color: var(--color-foreground-primary, #222);
+  box-shadow: 0 2px 16px rgb(0 0 0 / 18%);
+}
+#adp-analytics-consent p { margin: .25rem 0 0; max-width: 48rem; }
+.adp-consent-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.adp-consent-actions button { padding: .45rem .8rem; cursor: pointer; }

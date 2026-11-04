@@ -3,7 +3,9 @@
 # For the full list of built-in configuration values, see the documentation:
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
 
+import json
 import os
+import re
 import sys
 
 # Add the src directory to the path so Sphinx can find the modules
@@ -60,6 +62,8 @@ exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
 html_theme = "sphinx_rtd_theme"  # Read the Docs theme
+html_static_path = ["_static"]
+html_css_files = ["custom.css"]
 
 # Theme options
 html_theme_options = {
@@ -68,8 +72,26 @@ html_theme_options = {
     "sticky_navigation": True,
     "includehidden": True,
     "titles_only": False,
-    "analytics_id": os.getenv("GOOGLE_ANALYTICS_ID", "G-WZB7HSD0PP"),
 }
+
+# Analytics is opt-in at build time and visitor consent is required by the
+# custom script before any Google request is made. Local/PR builds have no ID.
+_google_analytics_id = os.getenv("GOOGLE_ANALYTICS_ID", "").strip()
+_analytics_enabled = (
+    os.getenv("ADP_DOCS_ANALYTICS_ENABLED", "true").strip().lower() or "true"
+)
+if _analytics_enabled not in {"true", "false", "1", "0", "yes", "no"}:
+    raise ValueError("ADP_DOCS_ANALYTICS_ENABLED must be a boolean value")
+if _google_analytics_id and not re.fullmatch(r"G-[A-Z0-9]{5,20}", _google_analytics_id):
+    raise ValueError("GOOGLE_ANALYTICS_ID must be a GA4 measurement ID (G-XXXXXXXXXX)")
+if _google_analytics_id and _analytics_enabled in {"true", "1", "yes"}:
+    html_context = {
+        "google_analytics_id_json": json.dumps(_google_analytics_id),
+    }
+else:
+    html_context = {"google_analytics_id_json": "null"}
+
+html_js_files = ["analytics-consent.js"]
 
 # -- Options for autodoc -----------------------------------------------------
 autodoc_default_options = {
