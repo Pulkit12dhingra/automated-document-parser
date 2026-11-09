@@ -62,7 +62,7 @@ ai = [
 vector = ["faiss-cpu>=1.16.0"]
 openai = ["openai>=3.60.0,<4.0"]
 api = [
-    "fastapi>=0.115,<1.0",
+    "fastapi>=0.165.0,<1.0",
     "pydantic>=2.7,<3.0",
     "uvicorn>=0.34,<1.0",
     "prometheus-client>=0.21,<1.0",
@@ -100,7 +100,7 @@ all = [
     "transformers>=5.24.1",
     "faiss-cpu>=1.16.0",
     "openai>=3.60.0,<4.0",
-    "fastapi>=0.115,<1.0",
+    "fastapi>=0.165.0,<1.0",
     "pydantic>=2.7,<3.0",
     "uvicorn>=0.34,<1.0",
     "prometheus-client>=0.21,<1.0",
