@@ -27,12 +27,12 @@ Make operational events machine-readable and traceable across API requests and i
 
 ## Validation plan
 
-- [ ] Focused unit and integration tests
-- [ ] Full test suite and coverage review
-- [ ] Ruff lint and format checks
-- [ ] Documentation build with warnings treated as errors
+- [x] Focused unit and integration tests
+- [x] Full test suite and coverage review
+- [x] Ruff lint and format checks
+- [x] Documentation build with warnings treated as errors
 - [ ] Relevant CI/security/container checks
-- [ ] Review backward compatibility and update CHANGELOG/README as appropriate
+- [x] Review backward compatibility and update CHANGELOG/README as appropriate
 
 ## Implementation notes
 
