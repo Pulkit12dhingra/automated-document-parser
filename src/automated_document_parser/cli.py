@@ -289,6 +289,9 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("critical", "error", "warning", "info", "debug"),
         default="info",
     )
+    inspect_parser.add_argument(
+        "--log-format", choices=("json", "human"), default="json"
+    )
     inspect_parser.set_defaults(handler=_inspect)
 
     ingest_parser = subparsers.add_parser(
@@ -303,6 +306,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--log-level",
         choices=("critical", "error", "warning", "info", "debug"),
         default="info",
+    )
+    ingest_parser.add_argument(
+        "--log-format", choices=("json", "human"), default="json"
     )
     ingest_parser.set_defaults(handler=_ingest)
 
@@ -325,6 +331,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--log-level",
         choices=("critical", "error", "warning", "info", "debug"),
         default="info",
+    )
+    search_parser.add_argument(
+        "--log-format", choices=("json", "human"), default="json"
     )
     search_parser.set_defaults(handler=_search)
 
@@ -370,6 +379,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("critical", "error", "warning", "info", "debug"),
         default="info",
     )
+    serve_parser.add_argument("--log-format", choices=("json", "human"), default="json")
     serve_parser.set_defaults(handler=_serve)
 
     backup_parser = subparsers.add_parser(
@@ -389,6 +399,9 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("critical", "error", "warning", "info", "debug"),
         default="info",
     )
+    backup_parser.add_argument(
+        "--log-format", choices=("json", "human"), default="json"
+    )
     backup_parser.set_defaults(handler=_backup)
 
     restore_parser = subparsers.add_parser(
@@ -404,6 +417,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--log-level",
         choices=("critical", "error", "warning", "info", "debug"),
         default="info",
+    )
+    restore_parser.add_argument(
+        "--log-format", choices=("json", "human"), default="json"
     )
     restore_parser.set_defaults(handler=_restore)
     return parser
@@ -438,7 +454,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error("--retry-max-delay must be at least --retry-base-delay")
         if not 0 <= getattr(args, "retry_jitter_fraction", 0.2) <= 1:
             parser.error("--retry-jitter-fraction must be between 0 and 1")
-        configure_logging(getattr(args, "log_level", "info"))
+        configure_logging(
+            getattr(args, "log_level", "info"),
+            log_format=getattr(args, "log_format", "json"),
+        )
         return args.handler(args)
     except KeyboardInterrupt:
         print("Interrupted.", file=sys.stderr)

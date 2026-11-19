@@ -242,3 +242,10 @@ def test_serve_cli_exposes_retry_configuration():
     assert args.retry_base_delay == 2
     assert args.retry_max_delay == 20
     assert args.retry_jitter_fraction == 0.3
+
+
+def test_log_format_option_is_available_on_serve_command():
+    args = build_parser().parse_args(
+        ["serve", "--allowed-root", ".", "--log-format", "human"]
+    )
+    assert args.log_format == "human"
