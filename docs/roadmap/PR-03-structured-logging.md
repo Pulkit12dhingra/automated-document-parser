@@ -2,7 +2,7 @@
 
 - **Priority:** P1
 - **Tracking key:** `ADP-03-STRUCTURED-LOGGING`
-- **Status:** Implementation and focused validation complete; full suite and CI pending.
+- **Status:** Implementation complete locally; GitHub CI pending.
 - **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
 
 ## Objective
