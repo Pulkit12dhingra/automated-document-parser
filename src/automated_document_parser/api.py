@@ -3,7 +3,9 @@
 import hmac
 import logging
 import math
+import os
 import re
+import stat
 import time
 import uuid
 from collections import deque
@@ -157,6 +159,10 @@ def create_app(
     rate_limit_requests: int = 120,
     rate_limit_window_seconds: float = 60.0,
     rate_limit_max_clients: int = 10_000,
+    max_job_attempts: int = 3,
+    retry_base_delay: float = 1.0,
+    retry_max_delay: float = 30.0,
+    retry_jitter_fraction: float = 0.2,
 ):
     """Create an API app around injected pipeline and durable job storage.
 
@@ -174,7 +180,7 @@ def create_app(
     store. The app starts and stops only the worker it is given or creates.
     """
     try:
-        from fastapi import FastAPI, HTTPException, Query
+        from fastapi import FastAPI, HTTPException, Query, Request
         from fastapi.responses import JSONResponse, Response
         from pydantic import BaseModel, ConfigDict, Field
 
@@ -223,39 +229,64 @@ def create_app(
 
         source: str = Field(min_length=1, max_length=4096)
 
+    allowed_root_paths = tuple(os.path.realpath(os.fspath(root)) for root in roots)
+
     def validate_source(source: str) -> Path:
-        candidate = Path(source).expanduser()
-        try:
-            resolved = candidate.resolve(strict=True)
-        except (OSError, RuntimeError) as exc:
-            raise HTTPException(
-                status_code=422, detail="Source file does not exist"
-            ) from exc
-        if not any(resolved.is_relative_to(root) for root in roots):
+        if not source.strip():
+            raise HTTPException(status_code=422, detail="Source file does not exist")
+
+        # Canonicalize before constructing a Path or performing file operations.
+        # realpath follows symlinks, so the containment check also rejects links
+        # whose targets escape the configured roots.
+        candidate_text = os.path.realpath(os.path.expanduser(source))
+        for root_text in allowed_root_paths:
+            root_prefix = os.path.join(root_text, "")
+            if candidate_text == root_text or candidate_text.startswith(root_prefix):
+                candidate = Path(candidate_text)
+                break
+        else:
             raise HTTPException(
                 status_code=403,
                 detail="Source path is outside the configured allowed roots",
             )
-        if not resolved.is_file():
-            raise HTTPException(status_code=422, detail="Source must be a regular file")
+
+        # Validate the opened object, not only the path checked above.
+        # O_NOFOLLOW also rejects a final-component symlink substitution.
         try:
-            size = resolved.stat().st_size
+            descriptor = os.open(
+                candidate_text,
+                os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
+            )
         except OSError as exc:
             raise HTTPException(
                 status_code=422, detail="Source file cannot be accessed"
             ) from exc
+        try:
+            file_info = os.fstat(descriptor)
+        finally:
+            os.close(descriptor)
+        if not stat.S_ISREG(file_info.st_mode):
+            raise HTTPException(status_code=422, detail="Source must be a regular file")
+        size = file_info.st_size
         if size > max_file_size_bytes:
             raise HTTPException(
                 status_code=413,
                 detail=f"Source exceeds the {max_file_size_bytes}-byte API limit",
             )
-        return resolved
+        return candidate
 
     if worker is not None and (
         worker.job_store is not job_store or worker.pipeline is not pipeline
     ):
         raise ValueError("injected worker must use the supplied pipeline and job_store")
-    ingestion_worker = worker or IngestionWorker(job_store, pipeline)
+    ingestion_worker = worker or IngestionWorker(
+        job_store,
+        pipeline,
+        max_attempts=max_job_attempts,
+        retry_base_delay=retry_base_delay,
+        retry_max_delay=retry_max_delay,
+        retry_jitter_fraction=retry_jitter_fraction,
+    )
     ingestion_worker.source_validator = validate_source
 
     @asynccontextmanager
@@ -485,21 +516,32 @@ def create_app(
         )
 
     @app.post("/v1/jobs", status_code=202)
-    def submit_job(payload: CreateJobRequest):
-        """Queue one allowed local document for background ingestion."""
+    def submit_job(request: Request, payload: CreateJobRequest):
+        """Queue one allowed local document; Idempotency-Key safely deduplicates retries."""
         source = validate_source(payload.source)
-        job = job_store.enqueue(source)
-        metrics.observe_job_enqueued()
-        logger.info(
-            "Ingestion job enqueued",
-            extra={
-                "event": "job_enqueued",
-                "job_id": job.id,
-                "source_name": source.name,
-            },
-        )
+        try:
+            job, created = job_store.enqueue_with_status(
+                source, idempotency_key=request.headers.get("Idempotency-Key")
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if created:
+            metrics.observe_job_enqueued()
+            logger.info(
+                "Ingestion job enqueued",
+                extra={
+                    "event": "job_enqueued",
+                    "job_id": job.id,
+                    "source_name": source.name,
+                },
+            )
+        else:
+            logger.info(
+                "Idempotent ingestion submission replayed",
+                extra={"event": "job_idempotency_replayed", "job_id": job.id},
+            )
         return JSONResponse(
-            status_code=202,
+            status_code=202 if created else 200,
             content=job.to_dict(),
             headers={"Location": f"/v1/jobs/{job.id}"},
         )
