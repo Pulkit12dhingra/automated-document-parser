@@ -20,6 +20,7 @@ All notable changes to this project are documented here.
 ## [0.2.0] - Unreleased
 
 ### Added
+- Replace LangChain Community wrappers in local PyMuPDF and PDFium backends with native implementations and keep their extras independent.
 - Add human-readable log output alongside JSON, structured secret redaction and CLI log-format selection.
 - Make documentation-site GA4 tracking opt-in and consent-gated, with analytics-free local/PR builds and privacy documentation.
 - Add a typed, dependency-free synchronous Python client for job lifecycle operations and retrieval search.
