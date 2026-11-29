@@ -1,0 +1,95 @@
+{
+  "benchmark_version": 1,
+  "environment": {
+    "logical_cpu_count": 8,
+    "machine": "arm64",
+    "memory_total_bytes": 8589934592,
+    "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+    "processor": "arm",
+    "python": "3.14.6"
+  },
+  "ingestion": {
+    "documents_per_second": 190.589,
+    "elapsed_seconds": 0.157,
+    "latency_ms": {
+      "p50": 5.032,
+      "p95": 5.342,
+      "p99": 10.525
+    },
+    "stages_ms": {
+      "chunk": {
+        "p50": 0.108,
+        "p95": 0.125,
+        "p99": 0.147
+      },
+      "classify": {
+        "p50": 0.704,
+        "p95": 0.743,
+        "p99": 2.758
+      },
+      "embed_and_store": {
+        "p50": 1.157,
+        "p95": 1.23,
+        "p99": 1.259
+      },
+      "extract_entities": {
+        "p50": 0.479,
+        "p95": 0.502,
+        "p99": 0.516
+      },
+      "normalize": {
+        "p50": 0.329,
+        "p95": 0.361,
+        "p99": 0.478
+      },
+      "parse": {
+        "p50": 0.841,
+        "p95": 0.902,
+        "p99": 1.853
+      },
+      "schema_extract": {
+        "p50": 1.111,
+        "p95": 1.401,
+        "p99": 3.211
+      },
+      "total": {
+        "p50": 4.722,
+        "p95": 5.032,
+        "p99": 10.201
+      }
+    }
+  },
+  "limitations": [
+    "Synthetic plain-text invoices measure deterministic local code paths, not OCR or hosted model latency.",
+    "Queue contention uses one SQLiteJobStore instance and a bounded thread pool; it does not model multi-host or multi-process deployment.",
+    "Use the same machine, Python version, corpus and configuration for trend comparisons.",
+    "No wall-clock performance thresholds are enforced in ordinary unit CI."
+  ],
+  "memory": {
+    "tracemalloc_peak_bytes": 771878
+  },
+  "queue": {
+    "claim_jobs_per_second": 6812.891,
+    "claim_latency_ms": 0.147,
+    "claimed": 30,
+    "enqueue_jobs_per_second": 3529.1,
+    "enqueue_latency_ms": 0.283,
+    "enqueued": 30
+  },
+  "retrieval": {
+    "latency_ms": {
+      "p50": 3.966,
+      "p95": 4.17,
+      "p99": 9.209
+    },
+    "queries": 50
+  },
+  "workload": {
+    "approx_input_bytes": 61440,
+    "document_chars": 2048,
+    "documents": 30,
+    "embedding_backend": "HashingEmbedder(dimensions=128)",
+    "queue_concurrency": 4,
+    "schema_extraction": true
+  }
+}
