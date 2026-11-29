@@ -3,71 +3,91 @@ name: Publish to PyPI
 on:
   push:
     tags:
-      - 'v*'  # Trigger on version tags like v0.1.0, v1.2.3, etc.
-  workflow_dispatch:  # Allow manual trigger
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
 
 jobs:
   build-and-publish:
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    permissions:
-      id-token: write  # Required for trusted publishing
-      contents: write  # Required for creating releases
-    
+    environment:
+      name: pypi
+      url: https://pypi.org/p/automated-document-parser
     steps:
-    - uses: actions/checkout@v4
-    
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.13'
-    
-    - name: Install uv
-      uses: astral-sh/setup-uv@v5
-    
-    - name: Get version from pyproject.toml
-      id: get_version
-      run: |
-        VERSION=$(uv run python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
-        echo "Package version: $VERSION"
-    
-    - name: Verify tag matches version
-      run: |
-        TAG_VERSION="${GITHUB_REF#refs/tags/v}"
-        PYPROJECT_VERSION="${{ steps.get_version.outputs.version }}"
-        if [ "$TAG_VERSION" != "$PYPROJECT_VERSION" ]; then
-          echo "Error: Tag version ($TAG_VERSION) does not match pyproject.toml version ($PYPROJECT_VERSION)"
-          exit 1
-        fi
-        echo "Version check passed: $TAG_VERSION"
-    
-    - name: Install build dependencies
-      run: uv pip install --system build twine
-    
-    - name: Build package
-      run: python -m build
-    
-    - name: Check package
-      run: twine check dist/*
-    
-    - name: Create GitHub Release
-      uses: softprops/action-gh-release@v2
-      with:
-        name: Release v${{ steps.get_version.outputs.version }}
-        body: |
-          Release version ${{ steps.get_version.outputs.version }}
-          
-          See [CHANGELOG](https://github.com/${{ github.repository }}/blob/master/CHANGELOG.md) for details.
-        files: |
-          dist/*.whl
-          dist/*.tar.gz
-        draft: false
-        prerelease: false
-    
-    - name: Publish to PyPI
-      uses: pypa/gh-action-pypi-publish@release/v1
-      with:
-        password: ${{ secrets.PYPI_API_TOKEN }}
-        # Or use trusted publishing (recommended):
-        # Remove the password line above and configure trusted publishing
-        # in your PyPI account settings
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Verify release tag and changelog
+        shell: bash
+        run: |
+          VERSION=$(uv run --no-project python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          TAG_VERSION="${GITHUB_REF#refs/tags/v}"
+          if [[ "$TAG_VERSION" != "$VERSION" ]]; then
+            echo "Tag version ($TAG_VERSION) does not match pyproject.toml ($VERSION)."
+            exit 1
+          fi
+          if ! grep -Fq "## [$VERSION] - " CHANGELOG.md; then
+            echo "CHANGELOG.md needs a dated release heading for [$VERSION]."
+            exit 1
+          fi
+          if grep -Fq "## [$VERSION] - Unreleased" CHANGELOG.md; then
+            echo "The [$VERSION] changelog section is still marked Unreleased."
+            exit 1
+          fi
+          git fetch origin master
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/master || {
+            echo "Release tag must point to a commit reachable from master."
+            exit 1
+          }
+          echo "Verified release version $VERSION"
+
+      - name: Install release validation dependencies
+        run: uv sync --extra dev --extra docs --extra json --extra pdf-layout --extra ocr --extra pdf-images --extra pdf-unstructured --extra openai
+
+      - name: Run release checks
+        run: |
+          uv run --no-sync ruff check . --exclude "*.ipynb"
+          uv run --no-sync ruff format --check
+          uv run --no-sync python -m pytest --cov --cov-branch --cov-fail-under=85
+          uv run --no-sync sphinx-build -b html -W --keep-going docs /tmp/adp-release-docs
+          uv run --no-sync python -m build
+          uv run --no-sync python -m twine check dist/*
+
+      - name: Smoke-test built wheel in a clean environment
+        shell: bash
+        run: |
+          uv venv /tmp/release-smoke
+          uv pip install --python /tmp/release-smoke/bin/python dist/*.whl
+          /tmp/release-smoke/bin/python -c "import automated_document_parser; print('package import OK')"
+
+      - name: Publish to PyPI using trusted publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Release ${{ github.ref_name }}
+          body: |
+            Release ${{ github.ref_name }}.
+
+            See [CHANGELOG](https://github.com/${{ github.repository }}/blob/master/CHANGELOG.md) for details.
+          files: |
+            dist/*.whl
+            dist/*.tar.gz
+          draft: false
+          prerelease: false

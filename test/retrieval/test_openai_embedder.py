@@ -171,3 +171,16 @@ def test_openai_sdk_dependency_is_optional_and_error_is_actionable(monkeypatch):
     monkeypatch.setattr(builtins, "__import__", without_openai)
     with pytest.raises(ImportError, match=r"automated-document-parser\[openai\]"):
         OpenAICompatibleEmbedder()
+
+
+def test_openai_sdk_client_configuration_without_network():
+    pytest.importorskip("openai")
+    embedder = OpenAICompatibleEmbedder(
+        model="text-embedding-3-small",
+        api_key="test-key-not-used",
+        base_url="https://embedding.invalid/v1",
+        timeout=12.5,
+        max_retries=1,
+    )
+    assert str(embedder.client.base_url).rstrip("/") == "https://embedding.invalid/v1"
+    assert embedder.model == "text-embedding-3-small"
