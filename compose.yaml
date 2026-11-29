@@ -112,4 +112,4 @@ volumes:
 
 secrets:
   adp_api_key:
-    environment: ADP_API_KEY
+    file: ${ADP_API_KEY_FILE:-.secrets/adp_api_key}
