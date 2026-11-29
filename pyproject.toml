@@ -61,7 +61,12 @@ ai = [
 ]
 vector = ["faiss-cpu>=1.16.0"]
 openai = ["openai>=3.60.0,<4.0"]
-api = ["fastapi>=0.115,<1.0", "pydantic>=2.7,<3.0", "uvicorn>=0.34,<1.0"]
+api = [
+    "fastapi>=0.115,<1.0",
+    "pydantic>=2.7,<3.0",
+    "uvicorn>=0.34,<1.0",
+    "prometheus-client>=0.21,<1.0",
+]
 docs = ["sphinx>=8.2", "sphinx-rtd-theme>=3.0"]
 dev = [
     "ruff>=0.14.4,<0.18",
@@ -98,6 +103,7 @@ all = [
     "fastapi>=0.115,<1.0",
     "pydantic>=2.7,<3.0",
     "uvicorn>=0.34,<1.0",
+    "prometheus-client>=0.21,<1.0",
     "sphinx>=8.2",
     "sphinx-rtd-theme>=3.0",
 ]
