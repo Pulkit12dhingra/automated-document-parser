@@ -6,10 +6,10 @@ lint:
 	uv run --extra dev ruff check . --exclude "*.ipynb"
 
 test:
-	uv run --extra dev --extra pdf-layout python -m pytest test/
+	uv run --extra dev --extra json --extra pdf-layout --extra ocr --extra pdf-images python -m pytest test/
 
 requirements:
-	uv pip compile pyproject.toml --extra dev --extra docs --extra json --extra pdf-layout --no-reuse-hashes --output-file=requirements.txt
+	uv pip compile pyproject.toml --extra dev --extra docs --extra json --extra pdf-layout --extra ocr --extra pdf-images --no-reuse-hashes --output-file=requirements.txt
 
 format:
 	uv run --extra dev ruff format .

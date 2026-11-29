@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import statistics
+from pathlib import Path
 from typing import Any
 
 from langchain_core.documents import Document
@@ -21,6 +23,11 @@ class PDFPlumberLayoutLoader(BasePDFLoader):
     font hints. Tables retain their original cell matrix in ``table_rows``.
     Reading order uses a heuristic for simple multi-column layouts; complex
     magazine-style layouts may require custom table or column settings.
+
+    Optional ``ocr_fallback=True`` invokes local Tesseract OCR only on pages
+    whose native text is below ``ocr_min_characters``. ``image_output_dir``
+    saves rendered crops for embedded image regions. Both visual capabilities
+    use the optional PDFium renderer; OCR additionally needs Tesseract installed.
     """
 
     def load(self) -> list[Document]:
@@ -37,6 +44,12 @@ class PDFPlumberLayoutLoader(BasePDFLoader):
         extract_tables = self.kwargs.get("extract_tables", True)
         detect_headings = self.kwargs.get("detect_headings", True)
         table_settings = self.kwargs.get("table_settings")
+        ocr_fallback = self.kwargs.get("ocr_fallback", False)
+        ocr_min_characters = self.kwargs.get("ocr_min_characters", 20)
+        ocr_resolution = self.kwargs.get("ocr_resolution", 200)
+        ocr_languages = self.kwargs.get("ocr_languages", "eng")
+        tesseract_config = self.kwargs.get("tesseract_config", "")
+        image_output_dir = self.kwargs.get("image_output_dir")
         documents: list[Document] = []
 
         try:
@@ -52,6 +65,12 @@ class PDFPlumberLayoutLoader(BasePDFLoader):
                             extract_tables=extract_tables,
                             detect_headings=detect_headings,
                             table_settings=table_settings,
+                            ocr_fallback=ocr_fallback,
+                            ocr_min_characters=ocr_min_characters,
+                            ocr_resolution=ocr_resolution,
+                            ocr_languages=ocr_languages,
+                            tesseract_config=tesseract_config,
+                            image_output_dir=image_output_dir,
                         )
                     )
         except (OSError, ValueError) as exc:
@@ -71,6 +90,12 @@ class PDFPlumberLayoutLoader(BasePDFLoader):
         extract_tables: bool,
         detect_headings: bool,
         table_settings: dict[str, Any] | None,
+        ocr_fallback: bool = False,
+        ocr_min_characters: int = 20,
+        ocr_resolution: int = 200,
+        ocr_languages: str = "eng",
+        tesseract_config: str = "",
+        image_output_dir: str | Path | None = None,
     ) -> list[Document]:
         """Extract one page into ordered text and table elements."""
         tables: list[dict[str, Any]] = []
@@ -181,6 +206,43 @@ class PDFPlumberLayoutLoader(BasePDFLoader):
                 }
             )
 
+        native_text_length = sum(
+            len(str(word.get("text", ""))) for word in visible_words
+        ) + sum(len(cell) for table in tables for row in table["rows"] for cell in row)
+        should_ocr = ocr_fallback and native_text_length < ocr_min_characters
+        should_extract_images = image_output_dir is not None and bool(
+            getattr(page, "images", None)
+        )
+        rendered_page = (
+            _render_pdf_page(source, page_number, ocr_resolution)
+            if should_ocr or should_extract_images
+            else None
+        )
+        if should_ocr:
+            elements.extend(
+                _ocr_page(
+                    page,
+                    source=source,
+                    page_number=page_number,
+                    resolution=ocr_resolution,
+                    languages=ocr_languages,
+                    config=tesseract_config,
+                    rendered=rendered_page,
+                )
+            )
+
+        if should_extract_images:
+            elements.extend(
+                _extract_image_regions(
+                    page,
+                    source=source,
+                    page_number=page_number,
+                    output_dir=image_output_dir,
+                    resolution=ocr_resolution,
+                    rendered=rendered_page,
+                )
+            )
+
         elements.sort(
             key=lambda item: (
                 item.get("column_order", 0),
@@ -199,11 +261,22 @@ class PDFPlumberLayoutLoader(BasePDFLoader):
                 "element_type": element["element_type"],
                 "bbox": list(element["bbox"]),
                 "reading_order": reading_order,
-                "extraction_method": "pdfplumber-layout",
+                "extraction_method": element.get(
+                    "extraction_method", "pdfplumber-layout"
+                ),
                 "reading_order_strategy": "column-aware-top-to-bottom-left-to-right",
                 "pdf_metadata": pdf_metadata,
             }
-            for key in ("font_size", "font_names", "table_index", "table_rows"):
+            for key in (
+                "font_size",
+                "font_names",
+                "table_index",
+                "table_rows",
+                "confidence",
+                "asset_path",
+                "image_index",
+                "image_extraction_method",
+            ):
                 if key in element:
                     metadata[key] = element[key]
             documents.append(Document(page_content=element["text"], metadata=metadata))
@@ -212,7 +285,195 @@ class PDFPlumberLayoutLoader(BasePDFLoader):
 
     def get_install_command(self) -> str:
         """Return the installation command for this layout-aware backend."""
-        return "pip install 'automated-document-parser[pdf-layout]'"
+        extras = ["pdf-layout"]
+        if self.kwargs.get("ocr_fallback"):
+            extras.append("ocr")
+        if self.kwargs.get("image_output_dir") is not None:
+            extras.append("pdf-images")
+        install = f"pip install 'automated-document-parser[{','.join(extras)}]'"
+        if self.kwargs.get("ocr_fallback"):
+            install += " and install the Tesseract OCR system binary"
+        return install
+
+
+def _ocr_page(
+    page: Any,
+    *,
+    source: str,
+    page_number: int,
+    resolution: int,
+    languages: str,
+    config: str,
+    rendered: Any | None = None,
+) -> list[dict[str, Any]]:
+    """OCR a page and return line elements with normalized confidence and coordinates."""
+    try:
+        import pytesseract
+        from pytesseract import Output
+    except ImportError as exc:
+        raise ImportError(
+            "OCR fallback requires pytesseract and the Tesseract system binary. "
+            "Install with: pip install 'automated-document-parser[ocr]' and install Tesseract OCR."
+        ) from exc
+
+    try:
+        if rendered is None:
+            rendered = _render_pdf_page(source, page_number, resolution)
+        data = pytesseract.image_to_data(
+            rendered,
+            lang=languages,
+            config=config,
+            output_type=Output.DICT,
+        )
+    except ImportError:
+        raise
+    except Exception as exc:
+        raise RuntimeError(
+            f"Tesseract OCR failed on page {page_number + 1}: {exc}"
+        ) from exc
+
+    groups: dict[tuple[int, int, int], list[int]] = {}
+    for index, raw_text in enumerate(data.get("text", [])):
+        text = str(raw_text).strip()
+        try:
+            confidence = float(data["conf"][index])
+        except (KeyError, TypeError, ValueError, IndexError):
+            confidence = -1
+        if text and confidence >= 0:
+            key = (
+                int(data.get("block_num", [0])[index]),
+                int(data.get("par_num", [0])[index]),
+                int(data.get("line_num", [index])[index]),
+            )
+            groups.setdefault(key, []).append(index)
+
+    scale_x = float(page.width) / rendered.width
+    scale_y = float(page.height) / rendered.height
+    results: list[dict[str, Any]] = []
+    for indexes in groups.values():
+        text = " ".join(str(data["text"][index]).strip() for index in indexes).strip()
+        if not text:
+            continue
+        confidences = [float(data["conf"][index]) for index in indexes]
+        left = min(int(data["left"][index]) for index in indexes)
+        top = min(int(data["top"][index]) for index in indexes)
+        right = max(
+            int(data["left"][index]) + int(data["width"][index]) for index in indexes
+        )
+        bottom = max(
+            int(data["top"][index]) + int(data["height"][index]) for index in indexes
+        )
+        results.append(
+            {
+                "top": top * scale_y,
+                "x0": left * scale_x,
+                "text": text,
+                "element_type": "paragraph",
+                "bbox": (
+                    left * scale_x,
+                    top * scale_y,
+                    right * scale_x,
+                    bottom * scale_y,
+                ),
+                "confidence": sum(confidences) / len(confidences) / 100.0,
+                "extraction_method": "tesseract-ocr",
+            }
+        )
+    return results
+
+
+def _render_pdf_page(source: str, page_number: int, resolution: int) -> Any:
+    """Render a PDF page to Pillow using the optional PDFium backend."""
+    try:
+        import pypdfium2 as pdfium
+    except ImportError as exc:
+        raise ImportError(
+            "PDF rendering requires pypdfium2. Install with: "
+            "pip install 'automated-document-parser[ocr]' or '[pdf-images]'."
+        ) from exc
+
+    document = pdfium.PdfDocument(source)
+    page = document[page_number]
+    bitmap = page.render(scale=resolution / 72.0)
+    try:
+        return bitmap.to_pil()
+    finally:
+        bitmap.close()
+        page.close()
+        document.close()
+
+
+def _extract_image_regions(
+    page: Any,
+    *,
+    source: str,
+    page_number: int,
+    output_dir: str | Path,
+    resolution: int,
+    rendered: Any | None = None,
+) -> list[dict[str, Any]]:
+    """Save rendered crops for embedded PDF image regions and return asset references."""
+    try:
+        from PIL import Image
+    except ImportError as exc:
+        raise ImportError(
+            "Image-region extraction requires Pillow. Install with: "
+            "pip install 'automated-document-parser[pdf-images]'"
+        ) from exc
+
+    output_path = Path(output_dir).expanduser()
+    output_path.mkdir(parents=True, exist_ok=True)
+    if rendered is None:
+        rendered = _render_pdf_page(source, page_number, resolution)
+    scale_x = rendered.width / float(page.width)
+    scale_y = rendered.height / float(page.height)
+    results: list[dict[str, Any]] = []
+    source_path = Path(source).expanduser().resolve()
+    source_token = hashlib.sha256(str(source_path).encode("utf-8")).hexdigest()[:8]
+    source_stem = (
+        "".join(
+            character if character.isalnum() or character in "-_" else "_"
+            for character in source_path.stem
+        )
+        or "document"
+    )
+    for image_index, image in enumerate(page.images, start=1):
+        bbox = (
+            float(image["x0"]),
+            float(image["top"]),
+            float(image["x1"]),
+            float(image["bottom"]),
+        )
+        crop_box = (
+            max(0, int(bbox[0] * scale_x)),
+            max(0, int(bbox[1] * scale_y)),
+            min(rendered.width, int(bbox[2] * scale_x)),
+            min(rendered.height, int(bbox[3] * scale_y)),
+        )
+        if crop_box[2] <= crop_box[0] or crop_box[3] <= crop_box[1]:
+            continue
+        asset = output_path / (
+            f"{source_stem}_{source_token}_page_{page_number + 1:04d}_"
+            f"image_{image_index:03d}.png"
+        )
+        crop = rendered.crop(crop_box)
+        if not isinstance(crop, Image.Image):
+            continue
+        crop.save(asset, format="PNG")
+        results.append(
+            {
+                "top": bbox[1],
+                "x0": bbox[0],
+                "text": f"[Image region extracted: {asset.name}]",
+                "element_type": "image",
+                "bbox": bbox,
+                "image_index": image_index,
+                "asset_path": str(asset.resolve()),
+                "image_extraction_method": "rendered-page-region-crop",
+                "extraction_method": "pdfplumber-image-region",
+            }
+        )
+    return results
 
 
 def _group_words_into_lines(
