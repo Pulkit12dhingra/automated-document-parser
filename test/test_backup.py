@@ -6,6 +6,7 @@ import json
 
 import pytest
 
+from automated_document_parser import backup as backup_module
 from automated_document_parser.backup import create_backup, restore_backup
 from automated_document_parser.jobs import SQLiteJobStore
 from automated_document_parser.retrieval import SQLiteVectorStore
@@ -168,3 +169,20 @@ def test_backup_rejects_symlinked_source_and_destination(tmp_path):
             jobs_database=jobs,
             destination=destination_link,
         )
+
+
+def test_interrupted_backup_cleans_staging_directory(tmp_path, monkeypatch):
+    index, jobs, _ = _create_state(tmp_path)
+
+    def interrupt(_source, _destination):
+        raise RuntimeError("simulated backup interruption")
+
+    monkeypatch.setattr(backup_module, "_copy_sqlite_online", interrupt)
+    destination = tmp_path / "backups"
+    with pytest.raises(RuntimeError, match="simulated backup interruption"):
+        create_backup(
+            index_database=index,
+            jobs_database=jobs,
+            destination=destination,
+        )
+    assert list(destination.iterdir()) == []

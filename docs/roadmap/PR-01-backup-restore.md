@@ -19,7 +19,7 @@ Provide safe, repeatable backup and recovery for the SQLite-backed application s
 
 ## Acceptance criteria
 
-- [x] A documented CLI/API workflow creates a consistent backup while the service is active.
+- [x] A documented CLI workflow creates individually consistent backups while the service is active.
 - [x] Restore can reconstruct usable application state in a clean location and pass integrity checks.
 - [x] Failure paths are non-destructive and return actionable errors.
 - [x] Tests cover job records and vector/document state, not just file existence.
