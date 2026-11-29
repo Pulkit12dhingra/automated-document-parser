@@ -387,7 +387,7 @@ export ADP_API_KEY="replace-with-a-long-random-secret"
 adp serve --host 0.0.0.0 --allowed-root ./documents
 ```
 
-When configured, all routes except `/healthz` and `/readyz` require the `X-API-Key` header. The Prometheus `/metrics` endpoint remains protected. `/healthz` is a lightweight process liveness probe; `/readyz` checks dependencies and worker readiness. The API provides:
+When configured, all routes except `/healthz` and `/readyz` require the `X-API-Key` header or an `Authorization: Bearer` token. The Prometheus `/metrics` endpoint remains protected. `/healthz` is a lightweight process liveness probe; `/readyz` checks dependencies and worker readiness. The API provides:
 
 | Method and route | Purpose |
 |---|---|
