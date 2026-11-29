@@ -38,6 +38,12 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+### Added
+- Add a standard-library SQLite vector store with durable indexing, atomic upserts, provenance round-tripping, and exact cosine search.
+- Add stable chunk identities so BM25 and persistent vector results fuse without duplicate candidates.
+- Allow retrievers to reuse precomputed persistent embeddings without re-embedding documents.
+- Add SQLite persistence, embedding-provider contract, and end-to-end ingestion/retrieval tests.
+
 ### Fixed
 - Constrain the development coverage dependency to versions with published wheels for the supported CI platforms.
 - Apply Ruff's Markdown formatting to the hybrid retrieval README example so the repository-wide format check passes.

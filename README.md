@@ -345,7 +345,25 @@ token_chunks = processor.chunk_by_tokens(
 ```
 
 Implement `EmbeddingBackend`, `VectorStore`, or `Reranker` to connect a hosted
-embedding API, a local model, or a persistent vector database. A reranker can
-be passed to `create_retriever`; it receives the query and candidate texts.
-For offline retrieval evaluation, use `evaluate_retrieval` with relevant IDs.
-The module exposes Precision@K, Recall@K, Mean Reciprocal Rank, and nDCG@K.
+embedding API, a local model, or another vector database. A reranker can be
+passed to `create_retriever`; it receives the query and candidate texts.
+
+For durable local vector indexing, use the standard-library SQLite adapter:
+
+```python
+from automated_document_parser import SQLiteVectorStore
+
+with SQLiteVectorStore("document-vectors.sqlite3") as store:
+    retriever = processor.create_retriever(
+        chunks, embedder=my_embedder, vector_store=store
+    )
+    results = processor.search(retriever, "invoice payment terms")
+```
+
+To reuse an already populated index without paying to re-embed the documents,
+pass `index_embeddings=False` when creating the retriever. The embedding
+backend is still used to embed each query. SQLite performs exact cosine search
+and is intended for durable local or modest-sized collections, not distributed
+or approximate nearest-neighbour workloads. For offline retrieval evaluation,
+use `evaluate_retrieval` with relevance judgements. The module exposes
+Precision@K, Recall@K, Mean Reciprocal Rank, and nDCG@K.

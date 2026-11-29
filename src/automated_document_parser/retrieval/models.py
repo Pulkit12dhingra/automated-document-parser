@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
@@ -54,3 +56,19 @@ class VectorStore(Protocol):
     def search(
         self, vector: Sequence[float], k: int
     ) -> Sequence[tuple[DocumentChunk, float]]: ...
+
+
+def chunk_identity(chunk: DocumentChunk) -> str:
+    """Return a stable identity shared by in-memory and persistent adapters."""
+    identity = json.dumps(
+        [
+            chunk.source,
+            chunk.chunk_index,
+            chunk.start_offset,
+            chunk.end_offset,
+            chunk.content,
+        ],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(identity.encode("utf-8")).hexdigest()

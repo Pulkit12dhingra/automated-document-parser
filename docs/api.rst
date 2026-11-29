@@ -292,6 +292,10 @@ Retrieval
    :members:
    :undoc-members:
 
+.. automodule:: automated_document_parser.retrieval.sqlite_store
+   :members:
+   :undoc-members:
+
 .. automodule:: automated_document_parser.retrieval.evaluation
    :members:
    :undoc-members:
