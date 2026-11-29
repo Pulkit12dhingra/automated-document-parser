@@ -3,6 +3,22 @@ API Reference
 
 This page contains the complete API reference for the Automated Document Parser package.
 
+Python HTTP Client
+------------------
+
+The synchronous ``ADPClient`` uses only the Python standard library and can be
+used without installing the optional FastAPI server dependencies. It supports
+job submission/status/list/cancel/retry and retrieval search. The client sends
+server-side paths; it does not upload document bytes.
+
+.. autoclass:: automated_document_parser.client.ADPClient
+   :members:
+   :undoc-members:
+
+.. autoclass:: automated_document_parser.client.ADPClientError
+   :members:
+   :undoc-members:
+
 Production Ingestion Pipeline
 -----------------------------
 
