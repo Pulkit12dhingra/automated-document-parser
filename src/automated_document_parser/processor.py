@@ -1,6 +1,6 @@
 """High-level document processing API."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +13,14 @@ from .intelligence.models import (
     StructuredExtraction,
 )
 from .models import ParsedDocument
+from .retrieval import HybridRetriever, chunk_document_by_tokens
+from .retrieval.models import (
+    EmbeddingBackend,
+    Reranker,
+    RetrievalResult,
+    Tokenizer,
+    VectorStore,
+)
 from .transformation import (
     DocumentChunk,
     DuplicateReport,
@@ -122,3 +130,48 @@ class DocumentProcessor:
     ) -> RedactionResult:
         """Return a redacted copy and an audit trail without sensitive values."""
         return redact_document(document, categories=categories, replacement=replacement)
+
+    def chunk_by_tokens(
+        self,
+        document: ParsedDocument,
+        *,
+        tokenizer: Tokenizer | Callable[[str], int],
+        max_tokens: int = 512,
+        overlap_tokens: int = 50,
+    ) -> tuple[DocumentChunk, ...]:
+        """Chunk a document to a tokenizer-defined budget."""
+        return chunk_document_by_tokens(
+            document,
+            tokenizer=tokenizer,
+            max_tokens=max_tokens,
+            overlap_tokens=overlap_tokens,
+        )
+
+    def create_retriever(
+        self,
+        chunks: Iterable[DocumentChunk],
+        *,
+        embedder: EmbeddingBackend | None = None,
+        vector_store: VectorStore | None = None,
+        reranker: Reranker | None = None,
+        rrf_k: int = 60,
+    ) -> HybridRetriever:
+        """Build a hybrid retriever from chunks and optional provider adapters."""
+        return HybridRetriever(
+            tuple(chunks),
+            embedder=embedder,
+            vector_store=vector_store,
+            reranker=reranker,
+            rrf_k=rrf_k,
+        )
+
+    def search(
+        self,
+        retriever: HybridRetriever,
+        query: str,
+        *,
+        k: int = 5,
+        candidate_k: int | None = None,
+    ) -> tuple[RetrievalResult, ...]:
+        """Search a previously configured retriever."""
+        return retriever.search(query, k=k, candidate_k=candidate_k)
