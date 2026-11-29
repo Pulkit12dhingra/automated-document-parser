@@ -1,6 +1,4 @@
-## Unreleased
-
-### Added
+- Add an offline end-to-end ingestion, extraction, indexing, retrieval and SQLite queue benchmark with percentile and memory reporting.
 - Harden GitHub Actions permissions, pin workflow actions, add CodeQL analysis and Dependabot update automation.
 - Add bounded per-client API rate limiting, structured security audit events, response security headers, and configurable CLI limits.
 - Add an opt-in Prometheus and Grafana Compose profile with provisioned operational dashboards, alert rules and persistent monitoring data.
