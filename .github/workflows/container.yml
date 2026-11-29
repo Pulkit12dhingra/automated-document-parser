@@ -94,3 +94,60 @@ jobs:
             fi
             sleep 2
           done
+
+      - name: Run monitoring stack smoke test
+        shell: bash
+        env:
+          ADP_API_KEY: ci-monitoring-secret
+          GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
+        run: |
+          set -euo pipefail
+          mkdir -p documents
+          cleanup() {
+            docker compose --profile monitoring down --volumes --remove-orphans || true
+          }
+          trap cleanup EXIT
+
+          export ADP_API_KEY GRAFANA_ADMIN_PASSWORD
+          docker compose --profile monitoring up --build --detach
+
+          for attempt in $(seq 1 45); do
+            if curl --silent --fail http://127.0.0.1:9090/-/ready >/dev/null \
+              && curl --silent --fail http://127.0.0.1:3000/api/health >/dev/null; then
+              break
+            fi
+            if [ "$attempt" -eq 45 ]; then
+              docker compose --profile monitoring logs
+              echo "Monitoring services did not become ready"
+              exit 1
+            fi
+            sleep 2
+          done
+
+          for attempt in $(seq 1 30); do
+            targets="$(curl --silent --show-error --fail http://127.0.0.1:9090/api/v1/targets)"
+            if echo "$targets" | jq -e '[.data.activeTargets[] | select(.labels.job == "automated-document-parser" and .health == "up")] | length > 0' >/dev/null; then
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              echo "$targets" | jq .
+              docker compose --profile monitoring logs prometheus api
+              echo "Prometheus could not scrape the authenticated ADP metrics endpoint"
+              exit 1
+            fi
+            sleep 2
+          done
+
+          for attempt in $(seq 1 30); do
+            dashboards="$(curl --silent --show-error --fail --user "admin:$GRAFANA_ADMIN_PASSWORD" 'http://127.0.0.1:3000/api/search?query=ADP%20Operations%20Overview')"
+            if echo "$dashboards" | jq -e 'any(.[]; .uid == "adp-operations")' >/dev/null; then
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              echo "$dashboards" | jq .
+              docker compose --profile monitoring logs grafana
+              echo "Provisioned ADP Grafana dashboard was not found"
+              exit 1
+            fi
+            sleep 2
+          done
