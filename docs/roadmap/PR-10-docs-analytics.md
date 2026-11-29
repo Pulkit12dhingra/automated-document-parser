@@ -2,7 +2,7 @@
 
 - **Priority:** P2
 - **Tracking key:** `ADP-10-DOCS-ANALYTICS`
-- **Status:** Implementation in progress; local validation pending.
+- **Status:** Implementation and local validation complete; GitHub CI pending.
 - **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
 
 ## Objective
@@ -19,11 +19,11 @@ Improve the existing documentation-generation module and analytics integration w
 
 ## Acceptance criteria
 
-- [ ] Generated documentation builds cleanly and includes supported public interfaces and deployment/operations guidance.
-- [ ] Analytics integration is verified against the existing site configuration and does not collect document or application data.
-- [ ] Analytics can be disabled cleanly and local previews do not require tracking.
-- [ ] Docs CI catches broken references or generation regressions.
-- [ ] README and docs explain how to maintain generated content and analytics settings.
+- [x] Generated documentation builds cleanly and includes supported public interfaces and deployment/operations guidance.
+- [x] Analytics integration is verified against the existing site configuration and does not collect document or application data.
+- [x] Analytics can be disabled cleanly and local previews do not require tracking.
+- [x] Docs CI catches broken references or generation regressions.
+- [x] README and docs explain how to maintain generated content and analytics settings.
 
 ## Validation plan
 
