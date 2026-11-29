@@ -11,6 +11,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from .backup import create_backup, restore_backup
 from .ingestion import DocumentIngestionPipeline, IngestionConfig
 from .jobs import SQLiteJobStore
 from .logging_config import configure_logging
@@ -244,6 +245,23 @@ def _serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _backup(args: argparse.Namespace) -> int:
+    payload = create_backup(
+        index_database=args.database,
+        jobs_database=args.jobs_database,
+        destination=args.destination,
+        retention_count=args.retention_count,
+    )
+    print(_json_dump(payload))
+    return 0
+
+
+def _restore(args: argparse.Namespace) -> int:
+    payload = restore_backup(backup=args.backup, target=args.target_dir)
+    print(_json_dump(payload))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser (exposed for help and contract tests)."""
     parser = argparse.ArgumentParser(
@@ -324,6 +342,41 @@ def build_parser() -> argparse.ArgumentParser:
         default="info",
     )
     serve_parser.set_defaults(handler=_serve)
+
+    backup_parser = subparsers.add_parser(
+        "backup", help="Create a verified backup of existing SQLite state"
+    )
+    backup_parser.add_argument("--database", default=".adp/index.sqlite3")
+    backup_parser.add_argument("--jobs-database", default=".adp/jobs.sqlite3")
+    backup_parser.add_argument("--destination", default=".adp/backups")
+    backup_parser.add_argument(
+        "--retention-count",
+        type=int,
+        default=7,
+        help="Keep this many completed backups; use 0 to disable pruning (default: 7)",
+    )
+    backup_parser.add_argument(
+        "--log-level",
+        choices=("critical", "error", "warning", "info", "debug"),
+        default="info",
+    )
+    backup_parser.set_defaults(handler=_backup)
+
+    restore_parser = subparsers.add_parser(
+        "restore", help="Verify and restore a backup into a new directory"
+    )
+    restore_parser.add_argument("backup", help="Path to a backup directory")
+    restore_parser.add_argument(
+        "--target-dir",
+        required=True,
+        help="New, non-existent directory for restored databases",
+    )
+    restore_parser.add_argument(
+        "--log-level",
+        choices=("critical", "error", "warning", "info", "debug"),
+        default="info",
+    )
+    restore_parser.set_defaults(handler=_restore)
     return parser
 
 
@@ -338,6 +391,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error("--port must be between 1 and 65535")
         if getattr(args, "max_file_size_mb", 1) < 1:
             parser.error("--max-file-size-mb must be at least 1")
+        if getattr(args, "retention_count", 0) < 0:
+            parser.error("--retention-count must be non-negative")
         configure_logging(getattr(args, "log_level", "info"))
         return args.handler(args)
     except KeyboardInterrupt:

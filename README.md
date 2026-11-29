@@ -578,6 +578,26 @@ of production relevance. Use your own judged corpus and inject the embedding
 backend you intend to deploy; see [the benchmark guide](docs/benchmarks.rst).
 
 
+## Backup and restore
+
+Create a verified local backup of the SQLite vector index and ingestion job queue:
+
+```bash
+adp backup --destination ./backups --retention-count 7
+```
+
+Restore into a new directory (existing targets are never overwritten):
+
+```bash
+adp restore ./backups/backup-<timestamp>-<id> --target-dir ./recovered-adp-state
+```
+
+Backups use SQLite's online backup API, include a checksum manifest, and are
+validated before restore. The default retention policy keeps seven backups;
+use `--retention-count 0` to disable pruning. The two SQLite files are
+individually consistent, not a cross-database atomic snapshot. See
+[Backup and Restore](docs/backup_restore.rst) for recovery guidance and limitations.
+
 ## Optional Prometheus and Grafana monitoring
 
 A preconfigured Prometheus and Grafana stack is available through the optional
