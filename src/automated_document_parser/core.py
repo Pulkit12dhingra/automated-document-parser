@@ -44,6 +44,8 @@ class DocumentParser:
                 expressions require the ``json`` extra; the default ``.`` does not.
             text_content: Treat selected JSON strings as document text rather than
                 serialising them as JSON.
+            resource_limits: Optional ``FileResourceLimits`` preflight caps. The
+                default limits apply unless ``None`` is supplied explicitly.
             **kwargs: Additional backend-specific keyword arguments for PDF loading.
 
         Returns:

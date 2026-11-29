@@ -12,7 +12,7 @@ from .intelligence import (
     SchemaExtractionBackend,
     StructuredExtraction,
 )
-from .loaders import FileLoader, load_document
+from .loaders import FileLoader, FileResourceLimits, load_document
 from .models import DocumentElement, ParsedDocument
 from .processor import DocumentProcessor
 from .retrieval import (
@@ -66,6 +66,7 @@ __all__ = [
     "ExtractedEntity",
     "FieldExtraction",
     "FileLoader",
+    "FileResourceLimits",
     "HashingEmbedder",
     "HybridRetriever",
     "InMemoryVectorStore",

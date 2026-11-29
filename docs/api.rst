@@ -124,6 +124,10 @@ Main File Loaders
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: automated_document_parser.loaders.security
+   :members:
+   :undoc-members:
+
 File Load Module
 ~~~~~~~~~~~~~~~~
 
