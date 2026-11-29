@@ -8,12 +8,20 @@ the default API deployment remains lightweight.
 Start the monitoring stack
 --------------------------
 
-Set a unique Grafana administrator password in the uncommitted ``.env`` file:
+Set a unique Grafana administrator password in the uncommitted ``.env`` file.
+Create a private file containing the exact same API key configured in
+``ADP_API_KEY``; Compose mounts it into Prometheus as a file-backed secret:
 
 .. code-block:: text
 
    GRAFANA_ADMIN_USER=admin
    GRAFANA_ADMIN_PASSWORD=replace-with-a-long-random-password
+   ADP_API_KEY_FILE=.secrets/adp_api_key
+
+.. code-block:: bash
+
+   mkdir -p .secrets
+   (umask 077; printf '%s' "$ADP_API_KEY" > .secrets/adp_api_key)
 
 Start the API, Prometheus and Grafana together:
 
@@ -46,8 +54,9 @@ Grafana automatically provisions the Prometheus datasource and the
 
 Prometheus scrapes the API's protected ``/metrics`` endpoint every 15 seconds.
 It uses the same ``ADP_API_KEY`` configured for the API, provided to Prometheus
-as a Compose-managed secret file and sent as a Bearer token over the private
-Compose network. The key is not embedded in the Prometheus configuration or
+as a file-backed Compose secret and sent as a Bearer token over the private
+Compose network. Keep the secret file out of version control and restrict its
+filesystem permissions. The key is not embedded in the Prometheus configuration or
 passed as a Prometheus process argument. The API continues to accept the
 ``X-API-Key`` header for existing clients and also accepts
 ``Authorization: Bearer`` for standard Prometheus authentication.
