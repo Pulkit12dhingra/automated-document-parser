@@ -35,3 +35,12 @@ All notable changes to this project are documented here.
 ### Fixed
 - Corrected stale install instructions for TestPyPI.
 - Fixed documentation build warnings and duplicate analytics injection.
+
+## Unreleased
+
+### Added
+- Token-budget chunking through an injectable tokenizer interface.
+- Provider-neutral embedding, vector-store, and reranker protocols with a dependency-free in-memory vector store.
+- BM25 lexical search and hybrid reciprocal-rank fusion retrieval.
+- Retrieval evaluation metrics: Precision@K, Recall@K, MRR, and nDCG@K.
+- Retrieval results retain chunk source, page, element, and character-offset provenance.

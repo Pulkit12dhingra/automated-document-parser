@@ -280,3 +280,18 @@ OpenDataLoader PDF Loader
    :members:
    :undoc-members:
    :show-inheritance:
+
+Retrieval
+---------
+
+.. automodule:: automated_document_parser.retrieval
+   :members:
+   :undoc-members:
+
+.. automodule:: automated_document_parser.retrieval.hybrid
+   :members:
+   :undoc-members:
+
+.. automodule:: automated_document_parser.retrieval.evaluation
+   :members:
+   :undoc-members:
