@@ -44,6 +44,7 @@ All notable changes to this project are documented here.
 - Allow retrievers to reuse precomputed persistent embeddings without re-embedding documents.
 - Add SQLite persistence, embedding-provider contract, and end-to-end ingestion/retrieval tests.
 - Add an optional OpenAI-compatible embedding adapter with lazy SDK loading, configurable endpoints, bounded batching, and strict response validation.
+- Add a reproducible retrieval benchmark harness for BM25, vector, and hybrid ranking with graded relevance labels and dataset fingerprints.
 
 ### Fixed
 - Constrain the development coverage dependency to versions with published wheels for the supported CI platforms.
