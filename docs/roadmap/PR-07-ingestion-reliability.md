@@ -2,7 +2,7 @@
 
 - **Priority:** P2
 - **Tracking key:** `ADP-07-INGESTION-RELIABILITY`
-- **Status:** Implementation complete locally; GitHub CI pending.
+- **Status:** Implementation and local validation complete; final GitHub check pending.
 - **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
 
 ## Objective
@@ -11,7 +11,7 @@ Make background ingestion resilient to transient failures, duplicate submissions
 
 ## Scope
 
-- [ ] Review current job store, worker lifecycle, and retry behavior before designing changes.
+- [x] Review current job store, worker lifecycle, and retry behavior before designing changes.
 - [x] Add bounded retries with exponential backoff and configurable jitter for classified transient failures.
 - [x] Define durable ``failed`` as the terminal/dead-letter state and retain operator visibility.
 - [x] Add durable SQLite idempotency keys that deduplicate repeated submissions and reject key reuse for another source.
