@@ -41,14 +41,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/adp-documents" "$RUNNER_TEMP/adp-data"
+          mkdir -p "$RUNNER_TEMP/adp-documents"
+          docker volume create adp-data-ci >/dev/null
           cleanup() {
             docker logs adp-container-ci || true
             docker rm -f adp-container-ci >/dev/null 2>&1 || true
+            docker volume rm adp-data-ci >/dev/null 2>&1 || true
           }
           trap cleanup EXIT
 
-          docker run --detach             --name adp-container-ci             --read-only             --tmpfs /tmp:rw,noexec,nosuid,size=64m,mode=1777             --cap-drop ALL             --security-opt no-new-privileges:true             --publish 127.0.0.1:18000:8000             --env ADP_API_KEY=ci-smoke-test-secret             --volume "$RUNNER_TEMP/adp-documents:/documents:ro"             --volume "$RUNNER_TEMP/adp-data:/data"             automated-document-parser:ci
+          docker run --detach             --name adp-container-ci             --read-only             --tmpfs /tmp:rw,noexec,nosuid,size=64m,mode=1777             --cap-drop ALL             --security-opt no-new-privileges:true             --publish 127.0.0.1:18000:8000             --env ADP_API_KEY=ci-smoke-test-secret             --volume "$RUNNER_TEMP/adp-documents:/documents:ro"             --volume adp-data-ci:/data             automated-document-parser:ci
 
           for attempt in $(seq 1 30); do
             if curl --silent --fail http://127.0.0.1:18000/readyz >/dev/null; then
