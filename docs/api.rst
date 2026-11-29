@@ -34,6 +34,13 @@ Command-Line Interface
    :members:
    :undoc-members:
 
+Backup and Restore
+------------------
+
+.. automodule:: automated_document_parser.backup
+   :members:
+   :undoc-members:
+
 Structured Logging
 ------------------
 

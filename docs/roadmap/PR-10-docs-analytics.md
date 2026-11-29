@@ -2,7 +2,7 @@
 
 - **Priority:** P2
 - **Tracking key:** `ADP-10-DOCS-ANALYTICS`
-- **Status:** Planned; implementation in progress in this pull request.
+- **Status:** Implementation in progress; local validation pending.
 - **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
 
 ## Objective
@@ -11,11 +11,11 @@ Improve the existing documentation-generation module and analytics integration w
 
 ## Scope
 
-- [ ] Locate and review the existing documentation module and Google Analytics integration before modifying them; preserve existing intended behavior.
-- [ ] Improve generated documentation completeness, navigation, API/configuration references and reproducibility.
-- [ ] Validate Google Analytics integration, event naming and consent/privacy behavior for the documentation site; do not add tracking to the parser runtime.
-- [ ] Document analytics configuration and a no-tracking/local-preview mode.
-- [ ] Add tests or build checks for generated documentation and static-site analytics configuration.
+- [x] Review the existing Sphinx documentation generation and RTD theme GA4 integration; retain the site integration but make it explicitly opt-in.
+- [x] Improve documentation build reproducibility and add analytics/privacy operations guidance; retain Sphinx autodoc/autosummary references.
+- [x] Gate GA4 by explicit build variables and add visitor accept/reject consent before loading the tag; keep parser runtime free of tracking.
+- [x] Document analytics configuration, local/PR no-tracking mode and visitor consent behavior.
+- [x] Add static configuration and consent-script tests alongside the warnings-as-errors Sphinx build.
 
 ## Acceptance criteria
 

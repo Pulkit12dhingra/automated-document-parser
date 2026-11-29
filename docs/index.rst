@@ -495,3 +495,12 @@ Indices and tables
 * :ref:`genindex`
 * :ref:`modindex`
 * :ref:`search`
+
+
+Documentation analytics and privacy
+------------------------------------
+
+The static documentation site can optionally use GA4. Tracking is disabled in
+local/PR builds unless a measurement ID is explicitly configured, and the site
+asks visitors for consent before loading the Google tag. The parser runtime does
+not use Google Analytics. See the repository ``docs/README.md`` for configuration and privacy details.
