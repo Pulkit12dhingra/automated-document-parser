@@ -31,7 +31,7 @@ Provide safe, repeatable backup and recovery for the SQLite-backed application s
 - [x] Full test suite and coverage review
 - [x] Ruff lint and format checks
 - [x] Documentation build with warnings treated as errors
-- [x] Relevant CI/security/container checks
+- [ ] Relevant CI/security/container checks (pending GitHub Actions)
 - [x] Review backward compatibility and update CHANGELOG/README as appropriate
 
 ## Implementation notes
