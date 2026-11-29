@@ -20,6 +20,7 @@ A powerful and automated document parser built with LangChain for intelligent do
 - **Modular architecture** - Clean separation with `file_load/` and `pdf_load/` modules
 - **Support for multiple document formats**: PDF, TXT, CSV, JSON, DOCX, HTML, Markdown
 - A normalised `ParsedDocument` model that preserves source metadata and page-level elements
+- Evidence-linked document classification, entity recognition and schema-based extraction
 - A high-level `DocumentProcessor` API alongside the backwards-compatible `DocumentParser`
 - Configurable PDF backends, including layout-aware extraction of headings, paragraphs, tables and source coordinates
 - Optional integrations for OCR, tables and AI workloads
@@ -184,6 +185,45 @@ for element in result.elements:
 
 OCR fallback is opt-in and runs only on pages below the configurable native-text threshold. OCR confidence is normalized to the 0–1 range from Tesseract's word-level confidence values; it is a signal for downstream review, not a calibrated probability. Image artifacts are rendered page-region crops (not original embedded image bytes), with bounding boxes and extraction provenance. The default parser does not install or invoke OCR.
 
+## Document Intelligence
+
+The `DocumentProcessor` exposes a deterministic, dependency-free intelligence layer for document classification, common entity recognition and schema-guided extraction. Each extracted value includes evidence pointing back to its source text, element, page and bounding box when the loader provides layout metadata.
+
+```python
+from automated_document_parser import DocumentProcessor
+
+processor = DocumentProcessor()
+document = processor.process("invoice.pdf", pdf_loader_method="pdfplumber-layout")
+
+classification = processor.classify(document)
+print(classification.label, classification.confidence)
+
+for entity in processor.extract_entities(document):
+    print(entity.entity_type, entity.normalized_value, entity.evidence.page_number)
+
+invoice_schema = {
+    "title": "Invoice",
+    "type": "object",
+    "properties": {
+        "invoice_number": {"type": "string"},
+        "invoice_date": {"type": "string", "aliases": ["Date of invoice"]},
+        "vendor": {"type": "string"},
+        "total": {"type": "number"},
+    },
+    "required": ["invoice_number", "total"],
+}
+extraction = processor.extract(document, invoice_schema)
+print(extraction.values)
+print(extraction.fields["total"].evidence)
+print(extraction.missing_required)
+```
+
+The built-in classifier uses explainable keyword and filename signals. Entity recognition covers common business-document values such as emails, URLs, dates, phone numbers, currency amounts, percentages, invoice/PO identifiers, tax identifiers, and explicitly labelled people, organizations and addresses. The rule-based schema extractor supports flat JSON-Schema-shaped objects with `string`, `number`, `integer` and `boolean` properties, `required`, `enum` and per-field `aliases`. It does not claim full JSON Schema compliance or infer arbitrary unlabeled values. Duplicate label matches are reported as `ambiguous`; missing required fields and type mismatches remain explicit rather than being silently guessed.
+
+For model-backed or domain-specific extraction, pass a custom object implementing the `SchemaExtractionBackend` protocol to `DocumentProcessor(schema_extractor=...)`. The backend must return the same evidence-aware `StructuredExtraction` contract. This keeps model runtimes and provider credentials outside the core installation.
+
+Confidence values from the built-in rules are heuristic ranking signals, not calibrated probabilities. Evidence offsets are character offsets into `ParsedDocument.content`; page numbers and bounding boxes are populated when available from the parser.
+
 ## Documentation
 
 Full documentation is available at: https://pulkit12dhingra.github.io/automated-document-parser/
@@ -212,7 +252,8 @@ automated_document_parser/
 │   └── file_loaders.py     # Main orchestrator
 ├── core.py                 # Backwards-compatible DocumentParser API
 ├── processor.py            # Recommended DocumentProcessor API
-└── models.py                # ParsedDocument and DocumentElement models
+├── models.py                # ParsedDocument and DocumentElement models
+└── intelligence/            # Classification, entities and evidence-linked extraction
 ```
 
 ## Changelog
