@@ -1,0 +1,28 @@
+{
+  "name": "document-intelligence-smoke-v1",
+  "description": "Small synthetic smoke-test corpus. Not a production relevance benchmark.",
+  "documents": [
+    {"id": "invoice-001", "source": "invoice-001.pdf", "content": "Invoice INV-2026-100 issued by Northwind Supplies. Total amount due is 1250 USD. Payment terms are net 30 days."},
+    {"id": "receipt-001", "source": "receipt-001.pdf", "content": "Payment receipt for transaction TX-7781. Card payment of 1250 USD was received on 14 October 2026."},
+    {"id": "contract-001", "source": "contract-001.pdf", "content": "Service agreement renewal clause. Either party may terminate with 60 days written notice before the renewal date."},
+    {"id": "bank-001", "source": "bank-001.pdf", "content": "Bank account statement for October 2026. Opening balance 8200 USD, deposits 2400 USD, closing balance 10600 USD."},
+    {"id": "purchase-order-001", "source": "purchase-order-001.pdf", "content": "Purchase order PO-4812 for supplier Northwind Supplies. Quantity 50 units, unit price 25 USD, delivery requested in November."},
+    {"id": "resume-001", "source": "resume-001.pdf", "content": "Resume for a machine learning engineer with Python, PyTorch, NLP, information retrieval, and production model deployment experience."},
+    {"id": "annual-report-001", "source": "annual-report-001.pdf", "content": "Annual report 2025. Revenue increased 12 percent and operating margin improved to 18 percent year over year."},
+    {"id": "insurance-claim-001", "source": "insurance-claim-001.pdf", "content": "Motor insurance claim for a vehicle accident. Policy number, incident date, repair estimate, and claimant details are recorded."},
+    {"id": "tax-form-001", "source": "tax-form-001.pdf", "content": "Tax declaration form containing taxpayer identification, annual income, deductions, and withholding amounts."},
+    {"id": "letter-001", "source": "letter-001.pdf", "content": "Formal business letter with sender address, recipient address, subject line, salutation, and closing statement."}
+  ],
+  "queries": [
+    {"id": "q-invoice", "text": "invoice total amount due vendor invoice number", "relevant": {"invoice-001": 3, "purchase-order-001": 1}},
+    {"id": "q-contract", "text": "contract renewal termination clause written notice", "relevant": {"contract-001": 3, "letter-001": 1}},
+    {"id": "q-receipt", "text": "payment receipt card transaction received", "relevant": {"receipt-001": 3, "bank-001": 1}},
+    {"id": "q-bank", "text": "bank account statement closing balance deposits", "relevant": {"bank-001": 3, "tax-form-001": 1}},
+    {"id": "q-po", "text": "purchase order supplier quantity unit price", "relevant": {"purchase-order-001": 3, "invoice-001": 1}},
+    {"id": "q-resume", "text": "resume python machine learning engineer information retrieval", "relevant": {"resume-001": 3, "annual-report-001": 1}},
+    {"id": "q-report", "text": "annual report revenue operating margin increased", "relevant": {"annual-report-001": 3, "bank-001": 1}},
+    {"id": "q-insurance", "text": "insurance claim vehicle accident policy repair estimate", "relevant": {"insurance-claim-001": 3, "letter-001": 1}},
+    {"id": "q-tax", "text": "tax form taxpayer identification income deductions", "relevant": {"tax-form-001": 3, "bank-001": 1}},
+    {"id": "q-letter", "text": "formal letter sender recipient address subject line", "relevant": {"letter-001": 3, "contract-001": 1}}
+  ]
+}
