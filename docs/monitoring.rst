@@ -10,7 +10,7 @@ Start the monitoring stack
 
 Set a unique Grafana administrator password in the uncommitted ``.env`` file:
 
-.. code-block:: dotenv
+.. code-block:: text
 
    GRAFANA_ADMIN_USER=admin
    GRAFANA_ADMIN_PASSWORD=replace-with-a-long-random-password
