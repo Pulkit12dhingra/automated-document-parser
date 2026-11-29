@@ -10,6 +10,7 @@ def test_analytics_is_not_enabled_by_a_hardcoded_measurement_id():
     assert 'os.getenv("GOOGLE_ANALYTICS_ID", "")' in config
     assert '"analytics_id": os.getenv' not in config
     assert "ADP_DOCS_ANALYTICS_ENABLED" in config
+    assert 'or "true"' in config  # Empty GitHub Actions variables use the safe default.
 
 
 def test_analytics_script_waits_for_explicit_visitor_consent():

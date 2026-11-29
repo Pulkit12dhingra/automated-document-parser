@@ -77,7 +77,7 @@ html_theme_options = {
 # Analytics is opt-in at build time and visitor consent is required by the
 # custom script before any Google request is made. Local/PR builds have no ID.
 _google_analytics_id = os.getenv("GOOGLE_ANALYTICS_ID", "").strip()
-_analytics_enabled = os.getenv("ADP_DOCS_ANALYTICS_ENABLED", "true").strip().lower()
+_analytics_enabled = os.getenv("ADP_DOCS_ANALYTICS_ENABLED", "true").strip().lower() or "true"
 if _analytics_enabled not in {"true", "false", "1", "0", "yes", "no"}:
     raise ValueError("ADP_DOCS_ANALYTICS_ENABLED must be a boolean value")
 if _google_analytics_id and not re.fullmatch(r"G-[A-Z0-9]{5,20}", _google_analytics_id):
