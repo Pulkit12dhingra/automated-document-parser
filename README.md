@@ -402,7 +402,7 @@ When configured, all routes except `/healthz` require the `X-API-Key` header. `/
 
 Job states are `queued`, `running`, `succeeded`, `failed` and `cancelled`. Queued jobs can be cancelled; failed jobs can be manually retried; worker pause/resume controls stop new claims without interrupting an active document. The SQLite queue survives restarts, requeues jobs left running by an interrupted worker, and retries failures up to three attempts with bounded exponential backoff. The default worker processes one job at a time. Keep one worker process per jobs database; SQLite is intended for local or modest single-host deployments, not as a distributed queue.
 
-The API resolves submitted paths and enforces the configured allowed roots, regular-file checks and a default 100 MiB file limit. Tune the limit with `--max-file-size-mb`. Use filesystem permissions and OS-level isolation as additional controls. The API does not upload or copy documents. Search must use the same embedding backend, model and dimensions used during ingestion. Configure the same `--embedding-*` options for `serve` as used by the CLI when sharing an index.
+The API resolves submitted paths and enforces the configured allowed roots, regular-file checks and a default 100 MiB file limit. It repeats the path and size checks immediately before processing to reduce symlink/file replacement races. Tune the limit with `--max-file-size-mb`. Use filesystem permissions and OS-level isolation as additional controls. The API does not upload or copy documents. Search must use the same embedding backend, model and dimensions used during ingestion. Configure the same `--embedding-*` options for `serve` as used by the CLI when sharing an index.
 
 ## Production document ingestion
 

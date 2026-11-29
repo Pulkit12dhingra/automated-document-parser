@@ -340,9 +340,10 @@ The worker processes one job at a time. Run one worker process per jobs
 database; SQLite is a local persistence option, not a distributed queue.
 
 For security, submitted paths are resolved and restricted to the configured
-``--allowed-root`` directories. The API accepts paths on the server rather
-than arbitrary file uploads, verifies regular files and enforces a default
-100 MiB size limit (configurable with ``--max-file-size-mb``). Configure OS
+``--allowed-root`` directories. The worker repeats path and size validation immediately before
+processing to reduce symlink/file replacement races. The API accepts paths on
+the server rather than arbitrary file uploads, verifies regular files and
+enforces a default 100 MiB size limit (configurable with ``--max-file-size-mb``). Configure OS
 filesystem permissions and network controls as additional isolation.
 
 Document Transformation and Privacy

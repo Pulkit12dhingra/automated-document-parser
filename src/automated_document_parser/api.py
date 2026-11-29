@@ -56,16 +56,45 @@ def create_app(
     if api_key is not None and not api_key.strip():
         raise ValueError("api_key must not be blank")
 
+    class CreateJobRequest(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+
+        source: str = Field(min_length=1, max_length=4096)
+
+    def validate_source(source: str) -> Path:
+        candidate = Path(source).expanduser()
+        try:
+            resolved = candidate.resolve(strict=True)
+        except (OSError, RuntimeError) as exc:
+            raise HTTPException(
+                status_code=422, detail="Source file does not exist"
+            ) from exc
+        if not any(resolved.is_relative_to(root) for root in roots):
+            raise HTTPException(
+                status_code=403,
+                detail="Source path is outside the configured allowed roots",
+            )
+        if not resolved.is_file():
+            raise HTTPException(status_code=422, detail="Source must be a regular file")
+        try:
+            size = resolved.stat().st_size
+        except OSError as exc:
+            raise HTTPException(
+                status_code=422, detail="Source file cannot be accessed"
+            ) from exc
+        if size > max_file_size_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Source exceeds the {max_file_size_bytes}-byte API limit",
+            )
+        return resolved
+
     if worker is not None and (
         worker.job_store is not job_store or worker.pipeline is not pipeline
     ):
         raise ValueError("injected worker must use the supplied pipeline and job_store")
     ingestion_worker = worker or IngestionWorker(job_store, pipeline)
-
-    class CreateJobRequest(BaseModel):
-        model_config = ConfigDict(extra="forbid")
-
-        source: str = Field(min_length=1, max_length=4096)
+    ingestion_worker.source_validator = validate_source
 
     @asynccontextmanager
     async def lifespan(_: Any):
@@ -114,34 +143,6 @@ def create_app(
                     headers={"WWW-Authenticate": "ApiKey"},
                 )
         return await call_next(request)
-
-    def validate_source(source: str) -> Path:
-        candidate = Path(source).expanduser()
-        try:
-            resolved = candidate.resolve(strict=True)
-        except (OSError, RuntimeError) as exc:
-            raise HTTPException(
-                status_code=422, detail="Source file does not exist"
-            ) from exc
-        if not any(resolved.is_relative_to(root) for root in roots):
-            raise HTTPException(
-                status_code=403,
-                detail="Source path is outside the configured allowed roots",
-            )
-        if not resolved.is_file():
-            raise HTTPException(status_code=422, detail="Source must be a regular file")
-        try:
-            size = resolved.stat().st_size
-        except OSError as exc:
-            raise HTTPException(
-                status_code=422, detail="Source file cannot be accessed"
-            ) from exc
-        if size > max_file_size_bytes:
-            raise HTTPException(
-                status_code=413,
-                detail=f"Source exceeds the {max_file_size_bytes}-byte API limit",
-            )
-        return resolved
 
     @app.get("/healthz")
     def health() -> dict[str, Any]:

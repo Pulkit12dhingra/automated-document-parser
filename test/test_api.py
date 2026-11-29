@@ -197,3 +197,36 @@ def test_api_rejects_worker_with_different_runtime_dependencies(tmp_path):
                 allowed_roots=[tmp_path],
                 worker=worker,
             )
+
+
+def test_worker_revalidates_file_path_before_processing(tmp_path):
+    client, root, vectors, jobs = _client(tmp_path, start_worker=False)
+    source = root / "document.txt"
+    source.write_text("Approved document", encoding="utf-8")
+    outside = tmp_path / "outside-after-enqueue.txt"
+    outside.write_text("Must never be read", encoding="utf-8")
+    try:
+        with client:
+            response = client.post("/v1/jobs", json={"source": str(source)})
+            job_id = response.json()["id"]
+            source.unlink()
+            source.symlink_to(outside)
+            worker = client.app.state.worker
+            worker.max_attempts = 1
+            worker.start()
+            deadline = time.monotonic() + 2
+            current = jobs.get(job_id)
+            while (
+                current.status not in {"succeeded", "failed"}
+                and time.monotonic() < deadline
+            ):
+                time.sleep(0.01)
+                current = jobs.get(job_id)
+            assert worker.stop(timeout=1)
+            assert current.status == "failed"
+            assert current.error_type == "HTTPException"
+            assert not vectors.list_chunks()
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()

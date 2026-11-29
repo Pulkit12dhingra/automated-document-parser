@@ -8,6 +8,7 @@ import math
 import sqlite3
 import threading
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -404,6 +405,7 @@ class IngestionWorker:
         max_attempts: int = 3,
         retry_base_delay: float = 1.0,
         retry_max_delay: float = 30.0,
+        source_validator: Callable[[str], str | Path] | None = None,
     ) -> None:
         if not math.isfinite(poll_interval) or poll_interval <= 0:
             raise ValueError("poll_interval must be finite and positive")
@@ -428,6 +430,7 @@ class IngestionWorker:
         self.max_attempts = max_attempts
         self.retry_base_delay = retry_base_delay
         self.retry_max_delay = retry_max_delay
+        self.source_validator = source_validator
         self.pipeline_lock = threading.RLock()
         self._stop_event = threading.Event()
         self._pause_event = threading.Event()
@@ -492,8 +495,13 @@ class IngestionWorker:
                 self._stop_event.wait(self.poll_interval)
                 continue
             try:
+                source = (
+                    self.source_validator(job.source)
+                    if self.source_validator is not None
+                    else job.source
+                )
                 with self.pipeline_lock:
-                    result = self.pipeline.ingest(job.source)
+                    result = self.pipeline.ingest(source)
                 self.job_store.complete(
                     job.id,
                     {
