@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 ## [0.2.0] - Unreleased
 
 ### Added
+- End-to-end document ingestion orchestration with configurable normalization, optional PII redaction, classification, entity/schema extraction, structure-aware chunking, embeddings and vector indexing.
+- Sequential batch ingestion with per-source failure reporting and stage-level timing metrics.
+- Source replacement and chunk hydration in built-in vector stores to support repeatable indexing and retrieval after reopening SQLite.
 - Added structure-aware document chunking with page, element and source-offset provenance.
 - Added conservative Unicode and text-layout normalization on immutable document copies.
 - Added exact and near-duplicate element detection for individual documents.
