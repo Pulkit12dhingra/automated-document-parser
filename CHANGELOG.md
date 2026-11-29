@@ -36,9 +36,8 @@ All notable changes to this project are documented here.
 - Corrected stale install instructions for TestPyPI.
 - Fixed documentation build warnings and duplicate analytics injection.
 
-## Unreleased
 
-### Added
+### Retrieval, security and provider additions
 - Add a standard-library SQLite vector store with durable indexing, atomic upserts, provenance round-tripping, and exact cosine search.
 - Add stable chunk identities so BM25 and persistent vector results fuse without duplicate candidates.
 - Allow retrievers to reuse precomputed persistent embeddings without re-embedding documents.
@@ -48,11 +47,17 @@ All notable changes to this project are documented here.
 - Add default file-size and DOCX ZIP preflight limits with configurable per-upload overrides.
 - Add adversarial document-content tests and RAG prompt-injection handling guidance.
 
+### Security and release readiness
+- Switch the Unstructured integration extra to its API-only client path, avoiding the vulnerable legacy local parser dependency chain.
+- Refresh pinned development and optional-backend dependencies to current compatible releases.
+- Add a scheduled all-extras dependency audit and a release checklist.
+- Switch the PyPI publishing workflow to OIDC trusted publishing and require a reviewed, dated changelog entry on a master-reachable version tag.
+
 ### Fixed
 - Constrain the development coverage dependency to versions with published wheels for the supported CI platforms.
 - Apply Ruff's Markdown formatting to the hybrid retrieval README example so the repository-wide format check passes.
 
-### Added
+### Retrieval and provider additions
 - Token-budget chunking through an injectable tokenizer interface.
 - Provider-neutral embedding, vector-store, and reranker protocols with a dependency-free in-memory vector store.
 - BM25 lexical search and hybrid reciprocal-rank fusion retrieval.
