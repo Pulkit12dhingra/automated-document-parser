@@ -576,3 +576,36 @@ The report contains per-query rankings, Precision@K, Recall@K, MRR, nDCG@K,
 and a SHA-256 dataset fingerprint. The sample corpus is not representative
 of production relevance. Use your own judged corpus and inject the embedding
 backend you intend to deploy; see [the benchmark guide](docs/benchmarks.rst).
+
+
+## Optional Prometheus and Grafana monitoring
+
+A preconfigured Prometheus and Grafana stack is available through the optional
+Compose profile. The default API-only deployment does not start either service.
+
+1. Set a unique `GRAFANA_ADMIN_PASSWORD` in your uncommitted `.env` file.
+2. Start the monitoring profile:
+
+   ```bash
+   docker compose --profile monitoring up --build -d
+   ```
+
+3. Open Grafana at http://127.0.0.1:3000 and sign in with the configured
+   administrator credentials. The **ADP Operations Overview** dashboard and
+   Prometheus datasource are provisioned automatically.
+4. Prometheus is available at http://127.0.0.1:9090. It scrapes the protected
+   API metrics endpoint every 15 seconds using the API key over the private
+   Compose network.
+
+The dashboard covers request throughput, HTTP error ratios, p50/p95/p99 latency,
+ingestion queue states and worker health. Prometheus also evaluates rules for
+API unavailability, elevated 5xx rates, queue backlog and a stopped worker.
+Alert rules are visible in Prometheus; notification delivery is not configured
+until an Alertmanager receiver is explicitly added.
+
+Both monitoring interfaces bind to loopback by default. Do not expose them
+directly to the public internet. Prometheus retains 15 days of metrics by
+default, and its data and Grafana state persist in named Docker volumes.
+
+For configuration, security guidance, retention and teardown details, see
+[Production Monitoring](docs/monitoring.rst).
