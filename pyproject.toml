@@ -35,7 +35,8 @@ dependencies = [
 [project.optional-dependencies]
 json = ["jq>=1.8"]
 community = ["langchain-community>=0.3,<1.0"]
-pdf-tables = ["langchain-community>=0.3,<1.0", "pdfplumber>=0.11"]
+pdf-tables = ["pdfplumber>=0.11,<1.0"]
+pdf-layout = ["pdfplumber>=0.11,<1.0"]
 pdfium = ["langchain-community>=0.3,<1.0", "pypdfium2>=4.30"]
 pymupdf = ["langchain-community>=0.3,<1.0", "pymupdf>=1.24"]
 pymupdf4llm = ["langchain-pymupdf4llm"]
@@ -62,12 +63,13 @@ dev = [
     "pre-commit>=4.0",
     "build>=1.2",
     "twine>=6.0",
+    "reportlab>=4.2",
     "langchain-community>=0.3,<1.0",
 ]
 all = [
     "jq>=1.8",
     "langchain-community>=0.3,<1.0",
-    "pdfplumber>=0.11",
+    "pdfplumber>=0.11,<1.0",
     "pypdfium2>=4.30",
     "pymupdf>=1.24",
     "langchain-pymupdf4llm",

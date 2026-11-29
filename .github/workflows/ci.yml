@@ -28,7 +28,7 @@ jobs:
         enable-cache: true
     
     - name: Install dependencies
-      run: uv sync --extra dev --extra json
+      run: uv sync --extra dev --extra json --extra pdf-layout
     
     - name: Run Ruff lint
       run: uv run --no-sync ruff check . --exclude "*.ipynb"

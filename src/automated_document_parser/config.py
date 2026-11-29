@@ -32,6 +32,7 @@ PDF_LOADER_METHODS = [
     "amazon_textract",
     "mathpix",
     "pdfplumber",
+    "pdfplumber-layout",
     "pypdfium2",
     "pymupdf",
     "pymupdf4llm",
@@ -61,6 +62,10 @@ LOADER_CONFIG: dict[str, dict] = {
         },
         "pdfplumber": {
             "extract_images": False,
+        },
+        "pdfplumber-layout": {
+            "extract_tables": True,
+            "detect_headings": True,
         },
         "pypdfium2": {
             "extract_images": False,
