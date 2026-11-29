@@ -127,3 +127,16 @@ def test_openai_compatible_local_endpoint_uses_placeholder_key():
     )
     embedder = _build_embedder(args)
     assert embedder.client.api_key == "not-needed"
+
+
+def test_all_cli_commands_accept_configurable_log_levels():
+    parser = build_parser()
+    cases = [
+        ["inspect", "document.txt", "--log-level", "debug"],
+        ["ingest", "document.txt", "--log-level", "warning"],
+        ["search", "invoice", "--log-level", "error"],
+        ["serve", "--allowed-root", ".", "--log-level", "critical"],
+    ]
+    for arguments in cases:
+        parsed = parser.parse_args(arguments)
+        assert parsed.log_level in {"debug", "warning", "error", "critical"}

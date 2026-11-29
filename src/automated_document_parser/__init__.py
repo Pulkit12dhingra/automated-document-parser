@@ -22,6 +22,11 @@ from .intelligence import (
 )
 from .jobs import IngestionJob, IngestionWorker, SQLiteJobStore
 from .loaders import FileLoader, FileResourceLimits, load_document
+from .logging_config import (
+    configure_logging,
+    correlation_context,
+    get_correlation_id,
+)
 from .models import DocumentElement, ParsedDocument
 from .processor import DocumentProcessor
 from .retrieval import (
@@ -101,11 +106,14 @@ __all__ = [
     "VectorStore",
     "chunk_document",
     "chunk_document_by_tokens",
+    "configure_logging",
+    "correlation_context",
     "cosine_similarity",
     "create_app",
     "detect_duplicates",
     "detect_pii",
     "evaluate_retrieval",
+    "get_correlation_id",
     "load_document",
     "mean_reciprocal_rank",
     "ndcg_at_k",

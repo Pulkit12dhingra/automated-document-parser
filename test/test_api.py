@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import logging
 import time
+from io import StringIO
 
 import pytest
 
@@ -13,6 +16,7 @@ from fastapi.testclient import TestClient
 from automated_document_parser import DocumentIngestionPipeline, HashingEmbedder
 from automated_document_parser.api import create_app
 from automated_document_parser.jobs import IngestionWorker, SQLiteJobStore
+from automated_document_parser.logging_config import configure_logging
 from automated_document_parser.retrieval import SQLiteVectorStore
 
 
@@ -228,6 +232,74 @@ def test_worker_revalidates_file_path_before_processing(tmp_path):
             assert current.status == "failed"
             assert current.error_type == "HTTPException"
             assert not vectors.list_chunks()
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()
+
+
+def test_api_propagates_safe_request_id_and_emits_structured_access_log(tmp_path):
+    client, _, vectors, jobs = _client(tmp_path, start_worker=False)
+    logger = logging.getLogger("automated_document_parser")
+    original_handlers = list(logger.handlers)
+    original_level = logger.level
+    original_propagate = logger.propagate
+    stream = StringIO()
+    try:
+        configure_logging("INFO", stream=stream)
+        response = client.get("/healthz", headers={"X-Request-ID": "trace-abc_123"})
+        assert response.status_code == 200
+        assert response.headers["x-request-id"] == "trace-abc_123"
+        payload = json.loads(stream.getvalue().splitlines()[-1])
+        assert payload["event"] == "http_request_completed"
+        assert payload["correlation_id"] == "trace-abc_123"
+        assert payload["http_method"] == "GET"
+        assert payload["http_path"] == "/healthz"
+        assert payload["http_status"] == 200
+        assert payload["duration_ms"] >= 0
+        assert "query" not in payload
+
+        source = client.app.state.allowed_roots[0] / "request-link.txt"
+        source.write_text(
+            "Document queued from a correlated request.", encoding="utf-8"
+        )
+        queued = client.post(
+            "/v1/jobs",
+            json={"source": str(source)},
+            headers={"X-Request-ID": "trace-enqueue-456"},
+        )
+        assert queued.status_code == 202
+        enqueue_event = next(
+            json.loads(line)
+            for line in stream.getvalue().splitlines()
+            if json.loads(line).get("event") == "job_enqueued"
+        )
+        assert enqueue_event["correlation_id"] == "trace-enqueue-456"
+        assert enqueue_event["job_id"] == queued.json()["id"]
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()
+        for handler in list(logger.handlers):
+            if handler not in original_handlers:
+                logger.removeHandler(handler)
+                handler.close()
+        logger.setLevel(original_level)
+        logger.propagate = original_propagate
+        for handler in original_handlers:
+            if handler not in logger.handlers:
+                logger.addHandler(handler)
+
+
+def test_api_replaces_malformed_request_id(tmp_path):
+    client, _, vectors, jobs = _client(tmp_path, start_worker=False)
+    try:
+        response = client.get("/healthz", headers={"X-Request-ID": "bad\r\nvalue"})
+        assert response.status_code == 200
+        request_id = response.headers["x-request-id"]
+        assert request_id
+        assert request_id != "bad\r\nvalue"
+        assert len(request_id) == 32
     finally:
         client.close()
         vectors.close()

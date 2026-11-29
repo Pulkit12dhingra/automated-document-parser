@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Self
 
 from .ingestion import DocumentIngestionPipeline
+from .logging_config import correlation_context
 
 logger = logging.getLogger(__name__)
 
@@ -500,8 +501,18 @@ class IngestionWorker:
                     if self.source_validator is not None
                     else job.source
                 )
-                with self.pipeline_lock:
-                    result = self.pipeline.ingest(source)
+                with correlation_context(job.id):
+                    logger.info(
+                        "Ingestion job started",
+                        extra={
+                            "event": "job_started",
+                            "job_id": job.id,
+                            "attempt": job.attempts,
+                            "source_name": Path(job.source).name,
+                        },
+                    )
+                    with self.pipeline_lock:
+                        result = self.pipeline.ingest(source)
                 self.job_store.complete(
                     job.id,
                     {
@@ -523,6 +534,18 @@ class IngestionWorker:
                         "stage_durations_ms": dict(result.stage_durations_ms),
                     },
                 )
+                with correlation_context(job.id):
+                    logger.info(
+                        "Ingestion job completed",
+                        extra={
+                            "event": "job_completed",
+                            "job_id": job.id,
+                            "attempt": job.attempts,
+                            "ingestion_id": result.ingestion_id,
+                            "chunk_count": len(result.chunks),
+                            "duration_ms": result.stage_durations_ms.get("total"),
+                        },
+                    )
                 with self._state_lock:
                     self._last_error = None
                     self._last_completed_at = _timestamp(_utc_now())
@@ -531,7 +554,17 @@ class IngestionWorker:
                     self.retry_base_delay * (2 ** max(job.attempts - 1, 0)),
                     self.retry_max_delay,
                 )
-                logger.exception("Ingestion job %s failed", job.id)
+                with correlation_context(job.id):
+                    logger.exception(
+                        "Ingestion job failed",
+                        extra={
+                            "event": "job_failed",
+                            "job_id": job.id,
+                            "attempt": job.attempts,
+                            "error_type": type(exc).__name__,
+                            "retry_delay_seconds": delay,
+                        },
+                    )
                 try:
                     updated = self.job_store.fail(
                         job.id,
