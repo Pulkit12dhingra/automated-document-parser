@@ -363,10 +363,27 @@ Example with a lower request budget:
    adp serve --allowed-root ./documents \
      --rate-limit-requests 60 --rate-limit-window-seconds 60
 
+Retry and recovery policy
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The worker retries transient I/O, timeout, connection and SQLite operational
+errors using capped exponential backoff with configurable jitter. Missing or
+forbidden files and invalid inputs are permanent failures and are not retried.
+The durable ``failed`` state is the dead-letter state: it remains inspectable
+and can be manually requeued with ``POST /v1/jobs/{job_id}/retry``. Worker
+startup recovers interrupted ``running`` jobs, retrying only when attempts
+remain.
+
+Use ``--max-job-attempts``, ``--retry-base-delay``, ``--retry-max-delay`` and
+``--retry-jitter-fraction`` to tune the worker policy. The optional
+``Idempotency-Key`` request header is persisted in SQLite; repeated submissions
+with the same key and source return the original job, while reusing a key for a
+ different source returns HTTP 409.
+
 The API exposes these endpoints:
 
 * ``GET /healthz`` - process liveness probe
-* ``POST /v1/jobs`` - submit a server-local file path for ingestion (HTTP 202)
+* ``POST /v1/jobs`` - submit a server-local file path for ingestion (HTTP 202); optional ``Idempotency-Key`` deduplicates client retries
 * ``GET /v1/jobs/{job_id}`` - retrieve state and result for one job
 * ``GET /v1/jobs?status=queued`` - list recent jobs by optional state
 * ``DELETE /v1/jobs/{job_id}`` - cancel a queued job
@@ -377,8 +394,10 @@ The API exposes these endpoints:
 Jobs transition through ``queued``, ``running``, ``succeeded``, ``failed`` and
 ``cancelled``. Queued jobs can be cancelled, failed jobs can be retried manually,
 and the worker can be paused without interrupting its active document.
-The queue survives process restarts, requeues jobs interrupted during shutdown,
-and retries failed work up to three attempts with bounded exponential backoff.
+The queue survives process restarts and recovers interrupted running jobs.
+Transient failures retry up to three attempts with capped jittered exponential
+backoff by default; permanent failures are recorded immediately in the failed
+dead-letter state.
 The worker processes one job at a time. Run one worker process per jobs
 database; SQLite is a local persistence option, not a distributed queue.
 
