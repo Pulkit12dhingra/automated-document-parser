@@ -317,12 +317,43 @@ Install the optional server dependencies with ``pip install automated-document-p
 The server binds to ``127.0.0.1:8000`` by default. When binding to a network
 interface, the CLI requires the ``ADP_API_KEY`` environment variable (or the
 name configured with ``--api-key-env``). Requests must then include the
-``X-API-Key`` header, except for the liveness endpoint. Deploy behind a TLS
+``X-API-Key`` header, except for the liveness and readiness probes. Deploy behind a TLS
 reverse proxy and keep the key in a secret manager.
+
+Security controls
+^^^^^^^^^^^^^^^^^
+
+The API applies a bounded in-memory sliding-window limit of 120 requests per
+client address per 60 seconds by default. Configure it with
+``--rate-limit-requests``, ``--rate-limit-window-seconds`` and
+``--rate-limit-max-clients`` (the in-memory client-state cap). Liveness and
+readiness probes are exempt so orchestrators can continue checking service
+health. A ``429`` response includes ``Retry-After``. This limiter is process-local
+and is not a substitute for a distributed gateway/WAF limit. It uses the
+connecting peer address and deliberately does not trust client-supplied
+``X-Forwarded-For`` headers.
+
+When ``ADP_API_KEY`` is configured, API requests require ``X-API-Key`` or
+``Authorization: Bearer`` credentials; comparison is constant-time. Failed
+authentication and rate-limit decisions emit structured security audit events
+without logging credential values or document content. Responses include
+``X-Content-Type-Options: nosniff``, ``Referrer-Policy: no-referrer`` and
+``Cache-Control: no-store``. Request IDs are returned in ``X-Request-ID``.
+Request bodies are capped at 16 KiB by default, including chunked requests;
+the ``create_app`` API allows trusted embedders to choose a different cap.
+Use TLS at a trusted reverse proxy for remote access, restrict network access,
+and keep the API key in a secret store.
+
+Example with a lower request budget:
+
+.. code-block:: bash
+
+   adp serve --allowed-root ./documents \
+     --rate-limit-requests 60 --rate-limit-window-seconds 60
 
 The API exposes these endpoints:
 
-* ``GET /healthz`` - worker liveness and queue counts
+* ``GET /healthz`` - process liveness probe
 * ``POST /v1/jobs`` - submit a server-local file path for ingestion (HTTP 202)
 * ``GET /v1/jobs/{job_id}`` - retrieve state and result for one job
 * ``GET /v1/jobs?status=queued`` - list recent jobs by optional state
