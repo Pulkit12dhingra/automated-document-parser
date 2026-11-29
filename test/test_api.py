@@ -51,6 +51,16 @@ def test_api_requires_authentication_when_api_key_configured(tmp_path):
         assert (
             client.get("/v1/jobs", headers={"X-API-Key": "secret"}).status_code == 200
         )
+        assert (
+            client.get(
+                "/v1/jobs", headers={"Authorization": "Bearer secret"}
+            ).status_code == 200
+        )
+        assert (
+            client.get(
+                "/v1/jobs", headers={"Authorization": "Bearer wrong"}
+            ).status_code == 401
+        )
     finally:
         client.close()
         vectors.close()
