@@ -74,6 +74,10 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    # Compose file-backed secrets retain host ownership/mode; this narrowly
+    # permits the unprivileged Prometheus process to read its 0600 API key.
+    cap_add:
+      - DAC_READ_SEARCH
     pids_limit: 128
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m,mode=1777
