@@ -288,6 +288,10 @@ Retrieval
    :members:
    :undoc-members:
 
+.. automodule:: automated_document_parser.retrieval.embeddings
+   :members:
+   :undoc-members:
+
 .. automodule:: automated_document_parser.retrieval.hybrid
    :members:
    :undoc-members:
