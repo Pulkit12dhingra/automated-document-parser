@@ -410,6 +410,38 @@ Job states are `queued`, `running`, `succeeded`, `failed` and `cancelled`. Queue
 
 The API resolves submitted paths and enforces the configured allowed roots, regular-file checks and a default 100 MiB file limit. It repeats the path and size checks immediately before processing to reduce symlink/file replacement races. Tune the limit with `--max-file-size-mb`. Use filesystem permissions and OS-level isolation as additional controls. The API does not upload or copy documents. Search must use the same embedding backend, model and dimensions used during ingestion. Configure the same `--embedding-*` options for `serve` as used by the CLI when sharing an index.
 
+## Container deployment
+
+The repository includes a non-root production image and a Docker Compose setup for a single-host deployment. The API and its durable background worker run together in one service, sharing a persistent SQLite volume. This is intentionally a single-worker deployment: do not scale replicas against the same SQLite job database.
+
+1. Install Docker Engine and the Docker Compose plugin.
+2. Create the document directory and environment file:
+
+   ```bash
+   mkdir -p documents
+   cp .env.example .env
+   python -c "import secrets; print(secrets.token_urlsafe(48))"
+   ```
+
+   Put the generated secret in `.env` as `ADP_API_KEY`. Do not commit `.env`.
+3. Start the service:
+
+   ```bash
+   docker compose up --build -d
+   docker compose ps
+   docker compose logs -f api
+   ```
+
+4. The API is bound to `127.0.0.1:8000` on the host by default. Use a TLS-terminating reverse proxy for remote access; do not expose the container port directly to the public internet. Set `ADP_PORT` in `.env` to change the host-side port.
+5. Submit only paths inside the mounted `./documents` directory. The mount is read-only in the container. The SQLite vector index and durable job queue are stored in the named `adp-data` volume.
+6. Stop the service with `docker compose down`. This preserves the named data volume. To intentionally erase persisted index and job data as well, use `docker compose down --volumes`.
+
+The image uses a multi-stage build, a dedicated unprivileged UID, a read-only root filesystem, dropped Linux capabilities, a bounded temporary filesystem and a readiness-based container health check. Compose requires `ADP_API_KEY`; the metrics endpoint and API routes remain protected by that key. `/healthz` and `/readyz` remain available for local health checks.
+
+The default embedding backend is local hashing, which is not semantic. For semantic embeddings, set `ADP_EMBEDDING_BACKEND=openai-compatible` and provide `OPENAI_API_KEY` in `.env`. The host-side port is bound to loopback; configure HTTPS and access controls in a reverse proxy before allowing remote clients.
+
+The container image is built and smoke-tested in GitHub Actions. This configuration does not provision a cloud host, public DNS, TLS certificates, backups or a managed monitoring service.
+
 ## Production document ingestion
 
 `DocumentIngestionPipeline` composes the existing modules into a repeatable ingestion workflow. It is provider-neutral: inject the embedding backend and vector store that match your deployment. Without an embedder, it still performs parsing, normalization, optional redaction, classification, entity extraction and chunking, and supports lexical BM25 search.
