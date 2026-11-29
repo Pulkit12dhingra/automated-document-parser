@@ -67,4 +67,16 @@ jobs:
           test "$(curl --silent --output /dev/null --write-out '%{http_code}'             http://127.0.0.1:18000/metrics)" = "401"
           curl --silent --show-error --fail             --header 'X-API-Key: ci-smoke-test-secret'             http://127.0.0.1:18000/metrics | grep -q 'adp_http_requests_total'
           test "$(docker inspect --format '{{.Config.User}}' adp-container-ci)" = "10001:10001"
-          test "$(docker inspect --format '{{.State.Health.Status}}' adp-container-ci)" = "healthy"
+
+          for attempt in $(seq 1 30); do
+            health_status="$(docker inspect --format '{{.State.Health.Status}}' adp-container-ci)"
+            if [ "$health_status" = "healthy" ]; then
+              break
+            fi
+            if [ "$health_status" = "unhealthy" ] || [ "$attempt" -eq 30 ]; then
+              echo "Container health check did not become healthy (status: $health_status)"
+              docker inspect --format '{{json .State.Health}}' adp-container-ci
+              exit 1
+            fi
+            sleep 2
+          done
