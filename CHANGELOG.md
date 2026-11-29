@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### Added
+- Add Prometheus HTTP metrics, durable queue/worker gauges, and separate liveness/readiness probes.
 - Add opt-in structured JSON logging, request/job correlation IDs, API access events and ingestion-stage timing summaries.
 - Add configurable CLI log levels and propagate request IDs in API responses.
 

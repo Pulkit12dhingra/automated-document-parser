@@ -314,6 +314,13 @@ class SQLiteVectorStore:
         ranked.sort(key=lambda item: item[1], reverse=True)
         return ranked[:k]
 
+    def health_check(self) -> bool:
+        """Run a lightweight database round-trip without scanning indexed content."""
+        with self._lock:
+            self._ensure_open()
+            self._connection.execute("SELECT 1").fetchone()
+        return True
+
     def __len__(self) -> int:
         with self._lock:
             self._ensure_open()

@@ -42,8 +42,10 @@ def create_app(
     """
     try:
         from fastapi import FastAPI, HTTPException, Query
-        from fastapi.responses import JSONResponse
+        from fastapi.responses import JSONResponse, Response
         from pydantic import BaseModel, ConfigDict, Field
+
+        from .observability import ApiMetrics
     except ImportError as exc:
         raise ImportError(
             "The HTTP API requires the optional 'api' dependencies. Install "
@@ -127,6 +129,8 @@ def create_app(
     app.state.job_store = job_store
     app.state.worker = ingestion_worker
     app.state.allowed_roots = roots
+    metrics = ApiMetrics()
+    app.state.metrics = metrics
 
     @app.middleware("http")
     async def request_observability(request, call_next):
@@ -150,8 +154,19 @@ def create_app(
                         "duration_ms": round((time.perf_counter() - started) * 1000, 3),
                     },
                 )
+                metrics.observe_request(
+                    request.method,
+                    getattr(request.scope.get("route"), "path", "unmatched"),
+                    500,
+                    time.perf_counter() - started,
+                )
                 raise
             response.headers["X-Request-ID"] = request_id
+            route = getattr(request.scope.get("route"), "path", "unmatched")
+            duration_seconds = time.perf_counter() - started
+            metrics.observe_request(
+                request.method, route, response.status_code, duration_seconds
+            )
             logger.info(
                 "HTTP request completed",
                 extra={
@@ -159,7 +174,7 @@ def create_app(
                     "http_method": request.method,
                     "http_path": request.url.path,
                     "http_status": response.status_code,
-                    "duration_ms": round((time.perf_counter() - started) * 1000, 3),
+                    "duration_ms": round(duration_seconds * 1000, 3),
                 },
             )
             return response
@@ -178,7 +193,7 @@ def create_app(
                 return JSONResponse(
                     status_code=413, content={"detail": "Request body is too large"}
                 )
-        if api_key is not None and request.url.path != "/healthz":
+        if api_key is not None and request.url.path not in {"/healthz", "/readyz"}:
             supplied = request.headers.get("X-API-Key", "")
             if not hmac.compare_digest(supplied, api_key):
                 return JSONResponse(
@@ -190,21 +205,90 @@ def create_app(
 
     @app.get("/healthz")
     def health() -> dict[str, Any]:
-        """Liveness and non-sensitive worker/queue operational state."""
+        """Liveness probe: confirms that the HTTP process can answer requests."""
+        return {"status": "ok"}
+
+    @app.get("/readyz")
+    def readiness():
+        """Readiness probe: check durable storage and managed worker availability."""
+        checks: dict[str, dict[str, Any]] = {}
+        job_counts: dict[str, int] = {}
         worker_health = ingestion_worker.health()
-        last_error = worker_health.pop("last_error", None)
-        worker_health["has_error"] = bool(last_error)
-        return {
-            "status": "ok",
-            "worker": worker_health,
-            "jobs": job_store.counts(),
-        }
+        try:
+            health_check = getattr(job_store, "health_check", None)
+            if callable(health_check) and health_check() is False:
+                raise RuntimeError("job store health check failed")
+            job_counts = job_store.counts()
+            checks["job_store"] = {"status": "ok"}
+        except Exception as exc:  # noqa: BLE001 - readiness must report dependency failures
+            checks["job_store"] = {
+                "status": "error",
+                "error_type": type(exc).__name__,
+            }
+
+        vector_store = pipeline.vector_store
+        if vector_store is None:
+            checks["vector_store"] = {"status": "ok", "mode": "lexical"}
+        else:
+            try:
+                health_check = getattr(vector_store, "health_check", None)
+                if callable(health_check):
+                    if health_check() is False:
+                        raise RuntimeError("vector store health check failed")
+                    checks["vector_store"] = {"status": "ok"}
+                else:
+                    checks["vector_store"] = {
+                        "status": "unknown",
+                        "reason": "adapter_has_no_health_check",
+                    }
+            except Exception as exc:  # noqa: BLE001 - readiness must report dependency failures
+                checks["vector_store"] = {
+                    "status": "error",
+                    "error_type": type(exc).__name__,
+                }
+
+        if start_worker:
+            worker_available = worker_health["running"] and not worker_health["paused"]
+            checks["worker"] = {
+                "status": "ok" if worker_available else "error",
+                "running": worker_health["running"],
+                "paused": worker_health["paused"],
+            }
+        else:
+            checks["worker"] = {"status": "not_managed"}
+
+        ready = all(
+            check["status"] in {"ok", "not_managed", "unknown"}
+            for check in checks.values()
+        )
+        metrics.update_runtime(job_counts, worker_health)
+        return JSONResponse(
+            status_code=200 if ready else 503,
+            content={"status": "ready" if ready else "not_ready", "checks": checks},
+        )
+
+    @app.get("/metrics", include_in_schema=False)
+    def prometheus_metrics():
+        """Expose Prometheus text exposition; protected by API-key middleware."""
+        from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+
+        try:
+            counts = job_store.counts()
+            worker_health = ingestion_worker.health()
+            metrics.update_runtime(counts, worker_health)
+        except Exception:
+            logger.exception("Unable to refresh operational metrics")
+        return Response(
+            content=generate_latest(metrics.registry),
+            media_type=CONTENT_TYPE_LATEST,
+        )
 
     @app.post("/v1/jobs", status_code=202)
     def submit_job(payload: CreateJobRequest):
         """Queue one allowed local document for background ingestion."""
         source = validate_source(payload.source)
         job = job_store.enqueue(source)
+        metrics.observe_job_enqueued()
         logger.info(
             "Ingestion job enqueued",
             extra={

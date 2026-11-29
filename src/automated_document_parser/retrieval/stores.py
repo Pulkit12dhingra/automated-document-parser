@@ -81,5 +81,9 @@ class InMemoryVectorStore:
         ranked.sort(key=lambda item: item[1], reverse=True)
         return ranked[:k]
 
+    def health_check(self) -> bool:
+        """Confirm the in-memory index is accessible."""
+        return True
+
     def __len__(self) -> int:
         return len(self._items)

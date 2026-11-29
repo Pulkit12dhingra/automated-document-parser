@@ -379,6 +379,13 @@ class SQLiteJobStore:
             self._connection.commit()
             return self.get(job_id)  # type: ignore[return-value]
 
+    def health_check(self) -> bool:
+        """Run a lightweight database round-trip without scanning job history."""
+        with self._lock:
+            self._ensure_open()
+            self._connection.execute("SELECT 1").fetchone()
+        return True
+
     def close(self) -> None:
         """Close the underlying SQLite connection."""
         with self._lock:

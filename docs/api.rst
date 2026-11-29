@@ -44,6 +44,13 @@ Structured Logging
 HTTP API and Durable Jobs
 -------------------------
 
+The service exposes /healthz for liveness, /readyz for dependency and worker readiness, and an authenticated (when API-key authentication is enabled) Prometheus text endpoint at /metrics. Metrics include request totals and latency histograms, job enqueue totals and durable queue-state gauges. The metrics registry is application-scoped, and route-template labels are used to avoid high-cardinality job-ID labels.
+
+.. automodule:: automated_document_parser.observability
+   :members:
+   :undoc-members:
+
+
 .. automodule:: automated_document_parser.api
    :members:
    :undoc-members:

@@ -44,7 +44,9 @@ def test_api_requires_authentication_when_api_key_configured(tmp_path):
     try:
         health = client.get("/healthz")
         assert health.status_code == 200
-        assert "last_error" not in health.json()["worker"]
+        assert health.json() == {"status": "ok"}
+        assert client.get("/readyz").status_code == 503
+        assert client.get("/metrics").status_code == 401
         assert client.get("/v1/jobs").status_code == 401
         assert (
             client.get("/v1/jobs", headers={"X-API-Key": "secret"}).status_code == 200
@@ -304,3 +306,116 @@ def test_api_replaces_malformed_request_id(tmp_path):
         client.close()
         vectors.close()
         jobs.close()
+
+
+def test_readiness_succeeds_when_managed_worker_and_stores_are_available(tmp_path):
+    client, _, vectors, jobs = _client(tmp_path)
+    try:
+        with client:
+            response = client.get("/readyz")
+            assert response.status_code == 200
+            payload = response.json()
+            assert payload["status"] == "ready"
+            assert payload["checks"]["job_store"]["status"] == "ok"
+            assert payload["checks"]["vector_store"]["status"] == "ok"
+            assert payload["checks"]["worker"]["status"] == "ok"
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()
+
+
+def test_readiness_reports_storage_failure_without_leaking_details(tmp_path):
+    client, _, vectors, jobs = _client(tmp_path, start_worker=False)
+    vectors.close()
+    try:
+        response = client.get("/readyz")
+        assert response.status_code == 503
+        payload = response.json()
+        assert payload["status"] == "not_ready"
+        assert payload["checks"]["vector_store"]["status"] == "error"
+        assert payload["checks"]["vector_store"]["error_type"] == "RuntimeError"
+        assert "error_message" not in payload["checks"]["vector_store"]
+    finally:
+        client.close()
+        jobs.close()
+
+
+def test_prometheus_metrics_track_requests_jobs_and_runtime_state(tmp_path):
+    client, root, vectors, jobs = _client(tmp_path, start_worker=False)
+    source = root / "metrics.txt"
+    source.write_text("Metrics test document", encoding="utf-8")
+    try:
+        with client:
+            assert client.get("/healthz").status_code == 200
+            accepted = client.post("/v1/jobs", json={"source": str(source)})
+            assert accepted.status_code == 202
+            job_id = accepted.json()["id"]
+            assert client.get(f"/v1/jobs/{job_id}").status_code == 200
+            response = client.get("/metrics")
+            assert response.status_code == 200
+            assert "text/plain" in response.headers["content-type"]
+            payload = response.text
+            assert (
+                'adp_http_requests_total{method="GET",route="/healthz",status="200"} 1.0'
+                in payload
+            )
+            assert "adp_http_request_duration_seconds_bucket" in payload
+            assert 'route="/v1/jobs/{job_id}"' in payload
+            assert job_id not in payload
+            assert "adp_ingestion_jobs_enqueued_total 1.0" in payload
+            assert 'adp_ingestion_jobs{state="queued"} 1.0' in payload
+            assert "adp_ingestion_worker_running 0.0" in payload
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()
+
+
+def test_metrics_endpoint_requires_api_key_when_configured(tmp_path):
+    client, _, vectors, jobs = _client(tmp_path, api_key="secret", start_worker=False)
+    try:
+        assert client.get("/metrics").status_code == 401
+        response = client.get("/metrics", headers={"X-API-Key": "secret"})
+        assert response.status_code == 200
+        assert "adp_http_requests_total" in response.text
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()
+
+
+def test_readiness_fails_when_managed_worker_is_paused(tmp_path):
+    client, _, vectors, jobs = _client(tmp_path)
+    try:
+        with client:
+            assert client.get("/readyz").status_code == 200
+            paused = client.post("/v1/worker/pause")
+            assert paused.status_code == 200
+            response = client.get("/readyz")
+            assert response.status_code == 503
+            assert response.json()["checks"]["worker"] == {
+                "status": "error",
+                "running": True,
+                "paused": True,
+            }
+            assert client.post("/v1/worker/resume").status_code == 200
+            assert client.get("/readyz").status_code == 200
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()
+
+
+def test_liveness_stays_healthy_when_job_store_is_unavailable(tmp_path):
+    client, _, vectors, jobs = _client(tmp_path, start_worker=False)
+    jobs.close()
+    try:
+        assert client.get("/healthz").status_code == 200
+        response = client.get("/readyz")
+        assert response.status_code == 503
+        assert response.json()["checks"]["job_store"]["status"] == "error"
+        assert response.json()["checks"]["job_store"]["error_type"] == "RuntimeError"
+    finally:
+        client.close()
+        vectors.close()
