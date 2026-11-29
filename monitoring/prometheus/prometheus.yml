@@ -15,4 +15,4 @@ scrape_configs:
           - api:8000
     authorization:
       type: Bearer
-      credentials: "${ADP_API_KEY}"
+      credentials_file: /run/secrets/adp_api_key
