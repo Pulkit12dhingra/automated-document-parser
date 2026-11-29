@@ -1,0 +1,39 @@
+# Task 10: Documentation generation and usage analytics
+
+- **Priority:** P2
+- **Tracking key:** `ADP-10-DOCS-ANALYTICS`
+- **Status:** Planned; implementation in progress in this pull request.
+- **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
+
+## Objective
+
+Improve the existing documentation-generation module and analytics integration while keeping analytics privacy-conscious and optional.
+
+## Scope
+
+- [ ] Locate and review the existing documentation module and Google Analytics integration before modifying them; preserve existing intended behavior.
+- [ ] Improve generated documentation completeness, navigation, API/configuration references and reproducibility.
+- [ ] Validate Google Analytics integration, event naming and consent/privacy behavior for the documentation site; do not add tracking to the parser runtime.
+- [ ] Document analytics configuration and a no-tracking/local-preview mode.
+- [ ] Add tests or build checks for generated documentation and static-site analytics configuration.
+
+## Acceptance criteria
+
+- [ ] Generated documentation builds cleanly and includes supported public interfaces and deployment/operations guidance.
+- [ ] Analytics integration is verified against the existing site configuration and does not collect document or application data.
+- [ ] Analytics can be disabled cleanly and local previews do not require tracking.
+- [ ] Docs CI catches broken references or generation regressions.
+- [ ] README and docs explain how to maintain generated content and analytics settings.
+
+## Validation plan
+
+- [ ] Focused unit and integration tests
+- [ ] Full test suite and coverage review
+- [ ] Ruff lint and format checks
+- [ ] Documentation build with warnings treated as errors
+- [ ] Relevant CI/security/container checks
+- [ ] Review backward compatibility and update CHANGELOG/README as appropriate
+
+## Implementation notes
+
+This file is the task contract for this PR. Update the checklist as implementation proceeds. Keep the change scoped to this task; record follow-up work separately rather than silently expanding scope.
