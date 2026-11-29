@@ -1,0 +1,40 @@
+groups:
+  - name: automated-document-parser
+    rules:
+      - alert: ADPApiUnavailable
+        expr: up{job="automated-document-parser"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Automated Document Parser API is unavailable
+          description: Prometheus has been unable to scrape the ADP API for more than two minutes.
+      - alert: ADPHighServerErrorRate
+        expr: |
+          (
+            sum(rate(adp_http_requests_total{status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(adp_http_requests_total[5m])), 0.001)
+          ) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: ADP server error rate is elevated
+          description: More than 5% of observed HTTP requests have returned 5xx responses for ten minutes.
+      - alert: ADPIngestionQueueBacklog
+        expr: adp_ingestion_jobs{state="queued"} > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: ADP ingestion queue is building up
+          description: More than 100 ingestion jobs have remained queued for ten minutes.
+      - alert: ADPWorkerNotRunning
+        expr: adp_ingestion_worker_running == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: ADP ingestion worker is not running
+          description: The managed ingestion worker has been stopped for more than two minutes.
