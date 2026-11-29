@@ -12,6 +12,8 @@ Features
 * **Multiple PDF Loaders** - 9 different PDF loading methods for various use cases
 * **Modular Architecture** - Clean separation with ``file_load/`` and ``pdf_load/`` modules
 * **Easy Integration** - Simple API that works seamlessly with LangChain
+* **Normalised Results** - ``DocumentProcessor`` returns a stable result model with source metadata and page elements
+* **Optional Dependencies** - Install OCR, table extraction and AI integrations only when needed
 * **Structured Data Support** - Handle CSV, JSON, and other structured formats
 * **Extensible Design** - Easy to add custom loaders
 
@@ -24,11 +26,11 @@ Supported File Types
 
 **Structured Data:**
   - ``.csv`` - CSV files with encoding support
-  - ``.json`` - JSON files with jq schema filtering
+  - ``.json`` - JSON files; custom jq schema filtering is available through the ``json`` extra
 
 **Documents:**
   - ``.docx`` - Microsoft Word documents
-  - ``.html`` - HTML files
+  - ``.html`` - HTML files (standard-library extraction)
 
 **PDF Files (9 methods):**
   - ``pypdf`` - Basic PDF text extraction (default)
@@ -60,10 +62,16 @@ The parser automatically detects file types and loads them with sensible default
 
 .. code-block:: python
 
-   from automated_document_parser import DocumentParser
+   from automated_document_parser import DocumentParser, DocumentProcessor
 
-   # Initialize the parser
+   # Compatibility API: returns LangChain Document objects
    parser = DocumentParser()
+
+   # Recommended API for new integrations
+   processor = DocumentProcessor()
+   result = processor.process("path/to/document.pdf")
+   print(result.content)
+   print(result.metadata)
 
    # Parse a single document (auto-detects file type)
    documents = parser.parse("path/to/document.pdf")
@@ -164,7 +172,6 @@ Contents
    :caption: API Reference
 
    api
-   modules
 
 .. toctree::
    :maxdepth: 2

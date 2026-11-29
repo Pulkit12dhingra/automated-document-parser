@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to this project are documented here.
+
+## [0.2.0] - Unreleased
+
+### Added
+- Introduced `DocumentProcessor` as the recommended high-level processing API.
+- Added `ParsedDocument` and `DocumentElement` models with source metadata, per-element provenance, JSON serialisation and LangChain conversion.
+- Added optional dependency groups for JSON, HTML, advanced PDF backends, AI, vector search and documentation.
+- Added Python 3.11 through 3.14 support to the CI matrix.
+
+### Changed
+- Preserved the existing `DocumentParser` API for backwards compatibility.
+- Corrected encoding propagation for text and CSV loaders.
+- Added strict error propagation as an opt-in mode for batch parsing.
+- Removed the incorrect `.doc` to `.docx` extension mapping.
+- Aligned package and documentation versions.
+- Consolidated Google Analytics into the Sphinx theme integration.
+- Improved Ruff compliance, documentation generation and package build validation.
+
+### Fixed
+- Corrected stale install instructions for TestPyPI.
+- Fixed documentation build warnings and duplicate analytics injection.

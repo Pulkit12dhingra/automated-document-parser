@@ -41,9 +41,6 @@ Documentation Structure
 - `conf.py` - Sphinx configuration file
 - `index.rst` - Main documentation homepage
 - `api.rst` - Complete API reference with autodoc
-- `modules.rst` - Auto-generated module documentation
-- `_static/` - Static files (CSS, images, etc.)
-- `_templates/` - Custom templates
 - `_build/` - Generated documentation (not in git)
 
 Makefile Commands
@@ -70,14 +67,14 @@ The documentation uses these Sphinx extensions:
 - **napoleon** - Support for Google and NumPy style docstrings
 - **viewcode** - Add links to highlighted source code
 - **intersphinx** - Link to other project documentation
-- **autosummary** - Generate autodoc summaries
+- **autosummary** - Generate API summaries
 
 Theme
 -----
 
 Uses the [Read the Docs Sphinx Theme](https://github.com/readthedocs/sphinx_rtd_theme).
 
-To install: `uv pip install sphinx-rtd-theme`
+Install the documentation dependencies with `uv sync --extra docs`.
 
 Contributing to Documentation
 ------------------------------
@@ -88,6 +85,14 @@ When adding new modules or functions, make sure to:
 2. Include parameter types and return types
 3. Add usage examples where appropriate
 4. Rebuild docs to verify formatting: `make docs`
+
+Google Analytics
+----------------
+
+The documentation site uses Google Analytics 4 through the Read the Docs theme's
+built-in integration. The measurement ID is configured once in `conf.py`; override
+it at build time with the `GOOGLE_ANALYTICS_ID` environment variable. Do not add a
+second tracking snippet to a custom template.
 
 Hosting
 -------

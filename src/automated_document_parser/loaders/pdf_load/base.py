@@ -5,7 +5,7 @@ Base PDF loader class and type definitions.
 import logging
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import List, Literal
+from typing import Literal
 
 from langchain_core.documents import Document
 
@@ -48,7 +48,7 @@ class BasePDFLoader(ABC):
         logger.info(f"Initialized {self.__class__.__name__} for: {file_path}")
 
     @abstractmethod
-    def load(self) -> List[Document]:
+    def load(self) -> list[Document]:
         """
         Load PDF documents.
 
@@ -59,7 +59,6 @@ class BasePDFLoader(ABC):
             ImportError: If required dependencies are not installed
             RuntimeError: If loading fails
         """
-        pass
 
     @abstractmethod
     def get_install_command(self) -> str:
@@ -69,4 +68,3 @@ class BasePDFLoader(ABC):
         Returns:
             Install command string
         """
-        pass

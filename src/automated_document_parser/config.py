@@ -1,9 +1,7 @@
 """Configuration and mappings for document loaders."""
 
-from typing import Dict, List
-
 # Supported file extensions mapped to their loader types
-FILE_EXTENSION_MAPPING: Dict[str, str] = {
+FILE_EXTENSION_MAPPING: dict[str, str] = {
     # Text files
     ".txt": "text",
     ".md": "text",
@@ -16,14 +14,13 @@ FILE_EXTENSION_MAPPING: Dict[str, str] = {
     ".json": "json",
     # Word documents
     ".docx": "docx",
-    ".doc": "docx",
     # HTML files
     ".html": "html",
     ".htm": "html",
 }
 
 # File extensions that support different loaders
-SUPPORTED_EXTENSIONS: List[str] = list(FILE_EXTENSION_MAPPING.keys())
+SUPPORTED_EXTENSIONS: list[str] = list(FILE_EXTENSION_MAPPING.keys())
 
 # Default encoding for text files
 DEFAULT_ENCODING: str = "utf-8"
@@ -43,7 +40,7 @@ PDF_LOADER_METHODS = [
 DEFAULT_PDF_LOADER_METHOD = "pypdf"
 
 # Loader-specific configurations
-LOADER_CONFIG: Dict[str, Dict] = {
+LOADER_CONFIG: dict[str, dict] = {
     "pdf": {
         "extract_images": False,
         "default_method": DEFAULT_PDF_LOADER_METHOD,

@@ -2,7 +2,6 @@
 
 import logging
 from pathlib import Path
-from typing import Optional
 
 from .config import FILE_EXTENSION_MAPPING, SUPPORTED_EXTENSIONS
 
@@ -10,7 +9,7 @@ from .config import FILE_EXTENSION_MAPPING, SUPPORTED_EXTENSIONS
 logger = logging.getLogger(__name__)
 
 
-def detect_file_type(file_path: str | Path) -> Optional[str]:
+def detect_file_type(file_path: str | Path) -> str | None:
     """
     Detect file type based on extension.
 
@@ -53,8 +52,8 @@ def is_supported_file(file_path: str | Path) -> bool:
     try:
         extension = Path(file_path).suffix.lower()
         return extension in SUPPORTED_EXTENSIONS
-    except Exception as e:
-        logger.error(f"Error checking file support: {e}")
+    except (TypeError, ValueError, OSError) as e:
+        logger.error("Error checking file support: %s", e)
         return False
 
 
