@@ -5,6 +5,8 @@ All notable changes to this project are documented here.
 ## [0.2.0] - Unreleased
 
 ### Added
+- Added optional Tesseract OCR fallback for scanned or text-poor PDF pages, with word-derived confidence scores and source coordinates.
+- Added opt-in extraction of embedded PDF image regions as PNG artifacts with page coordinates and provenance metadata.
 - Added an optional pdfplumber layout backend for ordered headings, paragraphs, tables and source coordinates.
 - Added a native page-level pdfplumber backend, removing its dependency on LangChain Community.
 - Extended normalized elements with bounding boxes, reading order and confidence fields.

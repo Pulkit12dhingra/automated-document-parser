@@ -22,13 +22,18 @@ jobs:
       with:
         python-version: ${{ matrix.python-version }}
     
+    - name: Install OCR system dependency
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y tesseract-ocr
+
     - name: Install uv
       uses: astral-sh/setup-uv@v5
       with:
         enable-cache: true
     
     - name: Install dependencies
-      run: uv sync --extra dev --extra json --extra pdf-layout
+      run: uv sync --extra dev --extra json --extra pdf-layout --extra ocr --extra pdf-images
     
     - name: Run Ruff lint
       run: uv run --no-sync ruff check . --exclude "*.ipynb"
