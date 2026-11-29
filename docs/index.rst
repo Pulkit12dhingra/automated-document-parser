@@ -274,6 +274,78 @@ classification, extraction, embeddings and indexing receive only the redacted te
 The pipeline records stage timings and a content fingerprint, but does not persist
 original document bytes or send content to a provider unless an injected provider is used.
 
+Command-Line Interface
+~~~~~~~~~~~~~~~~~~~~~~
+
+The package provides an ``adp`` executable and supports ``python -m automated_document_parser``. Commands emit JSON to standard output, errors to standard error, and use non-zero exit codes for failures.
+
+.. code-block:: bash
+
+   # Parse one document and print its structured representation
+   adp inspect invoice.pdf
+
+   # Ingest files into a persistent SQLite index
+   adp ingest ./documents/*.pdf --database ./.adp/index.sqlite3 --redact-pii
+
+   # Search the index in a later process
+   adp search "invoice payment terms" --database ./.adp/index.sqlite3
+
+The default ``hashing`` backend is local and dependency-free, but is a lexical
+feature-hashing baseline rather than a semantic embedding model. For semantic
+retrieval, install the ``openai`` extra and pass
+``--embedding-backend openai-compatible`` with ``OPENAI_API_KEY`` or an
+OpenAI-compatible ``--embedding-base-url``. Ingestion and search must use the
+same embedding backend, model and dimensions. SQLite is designed for local
+deployments and modest corpora; larger or distributed workloads should use a
+dedicated vector database adapter.
+
+Ingestion continues after individual file failures and reports them in its JSON
+result. Use ``--strict`` to stop at the first error. PII redaction is opt-in and
+only changes extracted text; it does not sanitize the original source file.
+
+HTTP API and Background Jobs
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Install the optional server dependencies with ``pip install automated-document-parser[api]``. The API runs a durable SQLite-backed queue and a single background ingestion worker.
+
+.. code-block:: bash
+
+   adp serve --allowed-root ./documents \
+     --database ./.adp/index.sqlite3 \
+     --jobs-database ./.adp/jobs.sqlite3
+
+The server binds to ``127.0.0.1:8000`` by default. When binding to a network
+interface, the CLI requires the ``ADP_API_KEY`` environment variable (or the
+name configured with ``--api-key-env``). Requests must then include the
+``X-API-Key`` header, except for the liveness endpoint. Deploy behind a TLS
+reverse proxy and keep the key in a secret manager.
+
+The API exposes these endpoints:
+
+* ``GET /healthz`` - worker liveness and queue counts
+* ``POST /v1/jobs`` - submit a server-local file path for ingestion (HTTP 202)
+* ``GET /v1/jobs/{job_id}`` - retrieve state and result for one job
+* ``GET /v1/jobs?status=queued`` - list recent jobs by optional state
+* ``DELETE /v1/jobs/{job_id}`` - cancel a queued job
+* ``POST /v1/jobs/{job_id}/retry`` - manually retry a failed job
+* ``POST /v1/worker/pause`` and ``/resume`` - pause or resume new work claims
+* ``GET /v1/search?q=invoice&limit=5`` - search indexed chunks
+
+Jobs transition through ``queued``, ``running``, ``succeeded``, ``failed`` and
+``cancelled``. Queued jobs can be cancelled, failed jobs can be retried manually,
+and the worker can be paused without interrupting its active document.
+The queue survives process restarts, requeues jobs interrupted during shutdown,
+and retries failed work up to three attempts with bounded exponential backoff.
+The worker processes one job at a time. Run one worker process per jobs
+database; SQLite is a local persistence option, not a distributed queue.
+
+For security, submitted paths are resolved and restricted to the configured
+``--allowed-root`` directories. The worker repeats path and size validation immediately before
+processing to reduce symlink/file replacement races. The API accepts paths on
+the server rather than arbitrary file uploads, verifies regular files and
+enforces a default 100 MiB size limit (configurable with ``--max-file-size-mb``). Configure OS
+filesystem permissions and network controls as additional isolation.
+
 Document Transformation and Privacy
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

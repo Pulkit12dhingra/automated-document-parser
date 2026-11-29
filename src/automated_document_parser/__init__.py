@@ -1,5 +1,6 @@
 """Automated Document Parser - Intelligent document loading for LangChain."""
 
+from .api import create_app
 from .core import DocumentParser
 from .ingestion import (
     BatchIngestionResult,
@@ -19,6 +20,7 @@ from .intelligence import (
     SchemaExtractionBackend,
     StructuredExtraction,
 )
+from .jobs import IngestionJob, IngestionWorker, SQLiteJobStore
 from .loaders import FileLoader, FileResourceLimits, load_document
 from .models import DocumentElement, ParsedDocument
 from .processor import DocumentProcessor
@@ -81,7 +83,9 @@ __all__ = [
     "InMemoryVectorStore",
     "IngestionConfig",
     "IngestionFailure",
+    "IngestionJob",
     "IngestionResult",
+    "IngestionWorker",
     "OpenAICompatibleEmbedder",
     "PIIMatch",
     "ParsedDocument",
@@ -89,6 +93,7 @@ __all__ = [
     "Reranker",
     "RetrievalResult",
     "RuleBasedSchemaExtractor",
+    "SQLiteJobStore",
     "SQLiteVectorStore",
     "SchemaExtractionBackend",
     "StructuredExtraction",
@@ -97,6 +102,7 @@ __all__ = [
     "chunk_document",
     "chunk_document_by_tokens",
     "cosine_similarity",
+    "create_app",
     "detect_duplicates",
     "detect_pii",
     "evaluate_retrieval",

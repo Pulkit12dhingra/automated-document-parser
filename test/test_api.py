@@ -1,0 +1,234 @@
+"""HTTP API contract and path-security tests."""
+
+from __future__ import annotations
+
+import time
+
+import pytest
+
+fastapi = pytest.importorskip("fastapi")
+httpx = pytest.importorskip("httpx")
+from fastapi.testclient import TestClient
+
+from automated_document_parser import DocumentIngestionPipeline, HashingEmbedder
+from automated_document_parser.api import create_app
+from automated_document_parser.jobs import IngestionWorker, SQLiteJobStore
+from automated_document_parser.retrieval import SQLiteVectorStore
+
+
+def _client(tmp_path, *, api_key=None, max_file_size_bytes=1024, start_worker=True):
+    root = tmp_path / "allowed"
+    root.mkdir()
+    vector_store = SQLiteVectorStore(tmp_path / "vectors.sqlite3")
+    job_store = SQLiteJobStore(tmp_path / "jobs.sqlite3")
+    pipeline = DocumentIngestionPipeline(
+        embedder=HashingEmbedder(), vector_store=vector_store
+    )
+    app = create_app(
+        pipeline=pipeline,
+        job_store=job_store,
+        allowed_roots=[root],
+        api_key=api_key,
+        max_file_size_bytes=max_file_size_bytes,
+        start_worker=start_worker,
+    )
+    return TestClient(app), root, vector_store, job_store
+
+
+def test_api_requires_authentication_when_api_key_configured(tmp_path):
+    client, _, vectors, jobs = _client(tmp_path, api_key="secret")
+    try:
+        health = client.get("/healthz")
+        assert health.status_code == 200
+        assert "last_error" not in health.json()["worker"]
+        assert client.get("/v1/jobs").status_code == 401
+        assert (
+            client.get("/v1/jobs", headers={"X-API-Key": "secret"}).status_code == 200
+        )
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()
+
+
+def test_api_restricts_sources_to_allowed_root_and_regular_files(tmp_path):
+    client, root, vectors, jobs = _client(tmp_path)
+    allowed = root / "invoice.txt"
+    allowed.write_text("Invoice INV-100", encoding="utf-8")
+    outside = tmp_path / "outside.txt"
+    outside.write_text("Not allowed", encoding="utf-8")
+    try:
+        accepted = client.post("/v1/jobs", json={"source": str(allowed)})
+        assert accepted.status_code == 202
+        assert accepted.headers["location"].endswith(accepted.json()["id"])
+        rejected = client.post("/v1/jobs", json={"source": str(outside)})
+        assert rejected.status_code == 403
+        missing = client.post("/v1/jobs", json={"source": str(root / "missing.txt")})
+        assert missing.status_code == 422
+        directory = client.post("/v1/jobs", json={"source": str(root)})
+        assert directory.status_code == 422
+        invalid = client.post("/v1/jobs", json={"source": " "})
+        assert invalid.status_code == 422
+        unknown_field = client.post(
+            "/v1/jobs", json={"source": str(allowed), "unexpected": True}
+        )
+        assert unknown_field.status_code == 422
+        oversized_body = client.post(
+            "/v1/jobs",
+            content=b" " * 17000,
+            headers={"content-type": "application/json"},
+        )
+        assert oversized_body.status_code == 413
+        symlink = root / "outside-link.txt"
+        symlink.symlink_to(outside)
+        escaped = client.post("/v1/jobs", json={"source": str(symlink)})
+        assert escaped.status_code == 403
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()
+
+
+def test_api_enforces_maximum_file_size(tmp_path):
+    client, root, vectors, jobs = _client(tmp_path, max_file_size_bytes=4)
+    source = root / "large.txt"
+    source.write_text("12345", encoding="utf-8")
+    try:
+        response = client.post("/v1/jobs", json={"source": str(source)})
+        assert response.status_code == 413
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()
+
+
+def test_api_worker_processes_job_and_searches_index(tmp_path):
+    client, root, vectors, jobs = _client(tmp_path)
+    source = root / "invoice.txt"
+    source.write_text(
+        "TAX INVOICE\nInvoice Number: INV-301\nTotal: 300 USD", encoding="utf-8"
+    )
+    try:
+        with client:
+            response = client.post("/v1/jobs", json={"source": str(source)})
+            assert response.status_code == 202
+            job_id = response.json()["id"]
+            deadline = time.monotonic() + 3
+            current = client.get(f"/v1/jobs/{job_id}").json()
+            while (
+                current["status"] not in {"succeeded", "failed"}
+                and time.monotonic() < deadline
+            ):
+                time.sleep(0.01)
+                current = client.get(f"/v1/jobs/{job_id}").json()
+            assert current["status"] == "succeeded"
+            assert current["result"]["stored_chunks"] > 0
+            search = client.get("/v1/search", params={"q": "invoice total"})
+            assert search.status_code == 200
+            assert search.json()["count"] > 0
+            listing = client.get("/v1/jobs", params={"status": "succeeded"})
+            assert listing.json()["count"] == 1
+            assert client.get("/v1/jobs/not-a-job").status_code == 404
+            assert client.get("/v1/search", params={"q": "x" * 2001}).status_code == 422
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()
+
+
+def test_api_exposes_job_cancellation_retry_and_worker_controls(tmp_path):
+    client, root, vectors, jobs = _client(tmp_path, start_worker=False)
+    queued_source = root / "queued.txt"
+    queued_source.write_text("A queued document", encoding="utf-8")
+    failed_source = root / "failed.txt"
+    failed_source.write_text("A failed document", encoding="utf-8")
+    try:
+        with client:
+            failed = jobs.enqueue(failed_source)
+            jobs.claim_next()
+            jobs.fail(
+                failed.id,
+                error_type="OSError",
+                error_message="temporary",
+                max_attempts=1,
+                retry_delay=0,
+            )
+            queued = client.post("/v1/jobs", json={"source": str(queued_source)}).json()
+            cancelled = client.delete(f"/v1/jobs/{queued['id']}")
+            assert cancelled.status_code == 200
+            assert cancelled.json()["status"] == "cancelled"
+            assert client.delete(f"/v1/jobs/{queued['id']}").status_code == 409
+
+            retried = client.post(f"/v1/jobs/{failed.id}/retry")
+            assert retried.status_code == 200
+            assert retried.json()["status"] == "queued"
+            assert retried.json()["attempts"] == 0
+
+            paused = client.post("/v1/worker/pause")
+            assert paused.status_code == 200
+            assert paused.json()["paused"] is True
+            resumed = client.post("/v1/worker/resume")
+            assert resumed.status_code == 200
+            assert resumed.json()["paused"] is False
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()
+
+
+def test_api_validates_configuration(tmp_path):
+    with SQLiteJobStore(tmp_path / "jobs.sqlite3") as jobs:
+        pipeline = DocumentIngestionPipeline()
+        with pytest.raises(ValueError, match="at least one allowed_root"):
+            create_app(pipeline=pipeline, job_store=jobs, allowed_roots=[])
+        with pytest.raises(ValueError, match="must exist and be directories"):
+            create_app(
+                pipeline=pipeline, job_store=jobs, allowed_roots=[tmp_path / "missing"]
+            )
+
+
+def test_api_rejects_worker_with_different_runtime_dependencies(tmp_path):
+    with SQLiteJobStore(tmp_path / "jobs.sqlite3") as jobs:
+        pipeline = DocumentIngestionPipeline()
+        other_pipeline = DocumentIngestionPipeline()
+        worker = IngestionWorker(jobs, other_pipeline)
+        with pytest.raises(ValueError, match="injected worker must use"):
+            create_app(
+                pipeline=pipeline,
+                job_store=jobs,
+                allowed_roots=[tmp_path],
+                worker=worker,
+            )
+
+
+def test_worker_revalidates_file_path_before_processing(tmp_path):
+    client, root, vectors, jobs = _client(tmp_path, start_worker=False)
+    source = root / "document.txt"
+    source.write_text("Approved document", encoding="utf-8")
+    outside = tmp_path / "outside-after-enqueue.txt"
+    outside.write_text("Must never be read", encoding="utf-8")
+    try:
+        with client:
+            response = client.post("/v1/jobs", json={"source": str(source)})
+            job_id = response.json()["id"]
+            source.unlink()
+            source.symlink_to(outside)
+            worker = client.app.state.worker
+            worker.max_attempts = 1
+            worker.start()
+            deadline = time.monotonic() + 2
+            current = jobs.get(job_id)
+            while (
+                current.status not in {"succeeded", "failed"}
+                and time.monotonic() < deadline
+            ):
+                time.sleep(0.01)
+                current = jobs.get(job_id)
+            assert worker.stop(timeout=1)
+            assert current.status == "failed"
+            assert current.error_type == "HTTPException"
+            assert not vectors.list_chunks()
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()
