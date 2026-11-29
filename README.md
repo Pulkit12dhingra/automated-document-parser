@@ -338,6 +338,7 @@ class MyTokenizer:
     def count_tokens(self, text: str) -> int:
         return len(my_tokenizer.encode(text))
 
+
 token_chunks = processor.chunk_by_tokens(
     document, tokenizer=MyTokenizer(), max_tokens=512, overlap_tokens=50
 )
