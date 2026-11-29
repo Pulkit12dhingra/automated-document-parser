@@ -20,6 +20,9 @@ Create a private file containing the exact same API key configured in
 
 .. code-block:: bash
 
+   set -a
+   . ./.env
+   set +a
    mkdir -p .secrets
    (umask 077; printf '%s' "$ADP_API_KEY" > .secrets/adp_api_key)
 
