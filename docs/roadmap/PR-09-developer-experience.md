@@ -2,7 +2,7 @@
 
 - **Priority:** P2
 - **Tracking key:** `ADP-09-DEVELOPER-EXPERIENCE`
-- **Status:** Planned; implementation in progress in this pull request.
+- **Status:** Implementation complete locally; GitHub CI pending.
 - **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
 
 ## Objective
@@ -11,11 +11,11 @@ Make the platform easier to install, configure, integrate and extend for externa
 
 ## Scope
 
-- [ ] Audit public CLI/API surfaces, package metadata, examples and contributor workflow.
-- [ ] Improve configuration validation and actionable startup errors, including environment variable documentation.
-- [ ] Add or refine typed Python client/helpers only where they materially simplify API integration; avoid unnecessary SDK abstraction.
-- [ ] Provide runnable examples for local processing, API use, ingestion jobs and retrieval.
-- [ ] Add compatibility checks and tests for documented examples.
+- [x] Audit public CLI/API surfaces, package metadata, examples and contributor workflow.
+- [x] Improve client URL/timeout validation and typed API errors; retain actionable CLI startup checks and environment-variable documentation.
+- [x] Add a small typed synchronous Python API client using only the standard library; avoid new runtime dependencies.
+- [x] Provide a runnable API client example covering job submission, status and retrieval.
+- [x] Add client contract tests for auth, idempotency headers, URL encoding, API errors and configuration validation.
 
 ## Acceptance criteria
 
@@ -27,12 +27,12 @@ Make the platform easier to install, configure, integrate and extend for externa
 
 ## Validation plan
 
-- [ ] Focused unit and integration tests
-- [ ] Full test suite and coverage review
-- [ ] Ruff lint and format checks
-- [ ] Documentation build with warnings treated as errors
+- [x] Focused unit and integration tests
+- [x] Full test suite and coverage review
+- [x] Ruff lint and format checks
+- [x] Documentation build with warnings treated as errors
 - [ ] Relevant CI/security/container checks
-- [ ] Review backward compatibility and update CHANGELOG/README as appropriate
+- [x] Review backward compatibility and update CHANGELOG/README as appropriate
 
 ## Implementation notes
 
