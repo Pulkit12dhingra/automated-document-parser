@@ -155,14 +155,20 @@ class DocumentProcessor:
         vector_store: VectorStore | None = None,
         reranker: Reranker | None = None,
         rrf_k: int = 60,
+        index_embeddings: bool = True,
     ) -> HybridRetriever:
-        """Build a hybrid retriever from chunks and optional provider adapters."""
+        """Build a hybrid retriever from chunks and optional provider adapters.
+
+        Set ``index_embeddings=False`` when the vector store already contains
+        embeddings for these chunks. Query embeddings are still generated.
+        """
         return HybridRetriever(
             tuple(chunks),
             embedder=embedder,
             vector_store=vector_store,
             reranker=reranker,
             rrf_k=rrf_k,
+            index_embeddings=index_embeddings,
         )
 
     def search(

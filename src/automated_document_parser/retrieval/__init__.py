@@ -12,6 +12,7 @@ from .evaluation import (
 from .hybrid import HybridRetriever
 from .lexical import BM25Index
 from .models import EmbeddingBackend, Reranker, RetrievalResult, Tokenizer, VectorStore
+from .sqlite_store import SQLiteVectorStore
 from .stores import InMemoryVectorStore, cosine_similarity
 
 __all__ = [
@@ -22,6 +23,7 @@ __all__ = [
     "InMemoryVectorStore",
     "Reranker",
     "RetrievalResult",
+    "SQLiteVectorStore",
     "Tokenizer",
     "VectorStore",
     "chunk_document_by_tokens",
