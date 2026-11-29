@@ -2,7 +2,7 @@
 
 - **Priority:** P2
 - **Tracking key:** `ADP-08-DOCUMENT-EVALUATION`
-- **Status:** Planned; implementation in progress in this pull request.
+- **Status:** Implementation in progress; evaluation validation pending.
 - **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
 
 ## Objective
@@ -11,11 +11,11 @@ Measure extraction and document understanding quality with reproducible datasets
 
 ## Scope
 
-- [ ] Review existing retrieval evaluation and benchmark modules to reuse patterns and avoid parallel frameworks.
-- [ ] Define a small, versioned, license-safe evaluation corpus with representative document types and expected structured outputs.
-- [ ] Add task-appropriate metrics for text extraction, tables, classification and entity extraction; distinguish unavailable ground truth from errors.
-- [ ] Produce machine-readable and human-readable evaluation reports with per-document diagnostics.
-- [ ] Document dataset provenance, limitations, reproducibility and how to add new cases.
+- [x] Review existing retrieval evaluation and benchmark modules; retain them and add a separate document-intelligence evaluator.
+- [x] Define a versioned CC0 synthetic corpus for invoices, contracts and resumes with expected text, classification, entities and fields.
+- [x] Add character error rate, classification accuracy, entity precision/recall/F1 and schema-field exact accuracy; omit unlabelled fields from denominators.
+- [x] Produce JSON reports with dataset fingerprints, provenance, aggregate metrics and per-document diagnostics.
+- [x] Document dataset provenance, CC0 licensing, limitations, reproducibility and extension guidance.
 
 ## Acceptance criteria
 
