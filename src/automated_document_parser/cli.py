@@ -13,6 +13,7 @@ from typing import Any
 
 from .ingestion import DocumentIngestionPipeline, IngestionConfig
 from .jobs import SQLiteJobStore
+from .logging_config import configure_logging
 from .models import ParsedDocument
 from .processor import DocumentProcessor
 from .retrieval import HashingEmbedder, OpenAICompatibleEmbedder, SQLiteVectorStore
@@ -258,6 +259,11 @@ def build_parser() -> argparse.ArgumentParser:
     inspect_parser.add_argument("file", help="Path to a supported document")
     inspect_parser.add_argument("--pdf-loader-method", default="pypdf")
     inspect_parser.add_argument("--encoding", default="utf-8")
+    inspect_parser.add_argument(
+        "--log-level",
+        choices=("critical", "error", "warning", "info", "debug"),
+        default="info",
+    )
     inspect_parser.set_defaults(handler=_inspect)
 
     ingest_parser = subparsers.add_parser(
@@ -267,6 +273,11 @@ def build_parser() -> argparse.ArgumentParser:
     _add_pipeline_options(ingest_parser)
     ingest_parser.add_argument(
         "--strict", action="store_true", help="Stop on the first document failure"
+    )
+    ingest_parser.add_argument(
+        "--log-level",
+        choices=("critical", "error", "warning", "info", "debug"),
+        default="info",
     )
     ingest_parser.set_defaults(handler=_ingest)
 
@@ -285,6 +296,11 @@ def build_parser() -> argparse.ArgumentParser:
     search_parser.add_argument("--embedding-base-url", default=None)
     search_parser.add_argument("--embedding-api-key-env", default="OPENAI_API_KEY")
     search_parser.add_argument("--embedding-dimensions", type=int, default=None)
+    search_parser.add_argument(
+        "--log-level",
+        choices=("critical", "error", "warning", "info", "debug"),
+        default="info",
+    )
     search_parser.set_defaults(handler=_search)
 
     serve_parser = subparsers.add_parser(
@@ -322,6 +338,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error("--port must be between 1 and 65535")
         if getattr(args, "max_file_size_mb", 1) < 1:
             parser.error("--max-file-size-mb must be at least 1")
+        configure_logging(getattr(args, "log_level", "info"))
         return args.handler(args)
     except KeyboardInterrupt:
         print("Interrupted.", file=sys.stderr)

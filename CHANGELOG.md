@@ -1,6 +1,8 @@
 ## Unreleased
 
 ### Added
+- Add opt-in structured JSON logging, request/job correlation IDs, API access events and ingestion-stage timing summaries.
+- Add configurable CLI log levels and propagate request IDs in API responses.
 
 - Add an `adp` command-line interface for document inspection, persistent ingestion and search.
 - Add an optional FastAPI service with path-restricted ingestion, authenticated endpoints, search and health reporting.

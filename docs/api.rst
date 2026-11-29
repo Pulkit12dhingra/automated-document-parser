@@ -34,6 +34,13 @@ Command-Line Interface
    :members:
    :undoc-members:
 
+Structured Logging
+------------------
+
+.. automodule:: automated_document_parser.logging_config
+   :members:
+   :undoc-members:
+
 HTTP API and Durable Jobs
 -------------------------
 

@@ -272,3 +272,24 @@ def test_pipeline_reuses_retriever_until_the_corpus_changes(tmp_path):
 
     assert pipeline.create_retriever() is not initial_retriever
     assert pipeline.search("contract renewal")
+
+
+def test_ingestion_emits_stage_timing_summary(tmp_path, caplog):
+    import logging
+
+    from automated_document_parser import DocumentIngestionPipeline
+
+    source = tmp_path / "observable.txt"
+    source.write_text("An observable ingestion document.", encoding="utf-8")
+    with caplog.at_level(logging.INFO, logger="automated_document_parser.ingestion"):
+        result = DocumentIngestionPipeline().ingest(source)
+    completed = [
+        record
+        for record in caplog.records
+        if getattr(record, "event", None) == "ingestion_completed"
+    ]
+    assert len(completed) == 1
+    assert completed[0].source_name == source.name
+    assert completed[0].ingestion_id == result.ingestion_id
+    assert completed[0].chunk_count == len(result.chunks)
+    assert completed[0].duration_ms == result.stage_durations_ms["total"]
