@@ -21,6 +21,7 @@ A powerful and automated document parser built with LangChain for intelligent do
 - **Support for multiple document formats**: PDF, TXT, CSV, JSON, DOCX, HTML, Markdown
 - A normalised `ParsedDocument` model that preserves source metadata and page-level elements
 - Evidence-linked document classification, entity recognition and schema-based extraction
+- Structure-aware chunking, conservative text normalization, duplicate detection and local PII redaction
 - A high-level `DocumentProcessor` API alongside the backwards-compatible `DocumentParser`
 - Configurable PDF backends, including layout-aware extraction of headings, paragraphs, tables and source coordinates
 - Optional integrations for OCR, tables and AI workloads
@@ -224,6 +225,44 @@ For model-backed or domain-specific extraction, pass a custom object implementin
 
 Confidence values from the built-in rules are heuristic ranking signals, not calibrated probabilities. Evidence offsets are character offsets into `ParsedDocument.content`; page numbers and bounding boxes are populated when available from the parser.
 
+## Document Transformation and Privacy
+
+The transformation layer provides structure-aware chunking, conservative text normalization, duplicate detection and local PII redaction. All operations return new results and leave the original ``ParsedDocument`` unchanged.
+
+```python
+from automated_document_parser import DocumentProcessor
+
+processor = DocumentProcessor()
+document = processor.process("contract.pdf", pdf_loader_method="pdfplumber-layout")
+
+# Chunks preserve offsets, element indexes, page numbers and element types.
+chunks = processor.chunk(document, max_chars=1200, overlap=120)
+
+# Normalize a copy without flattening the document's element structure.
+normalized = processor.normalize(document)
+
+# Identify repeated paragraphs or layout elements.
+duplicates = processor.find_duplicates(normalized, threshold=0.92)
+
+# Detect sensitive values and create a separately redacted copy.
+findings = processor.detect_pii(normalized)
+redacted = processor.redact(
+    normalized, categories=["email", "phone", "us_ssn", "credit_card"]
+)
+print(redacted.redacted_document.content)
+print(redacted.redactions)  # Audit entries contain categories and offsets, not values.
+```
+
+Chunking prefers element boundaries and splits oversized elements at paragraph, line, sentence or word boundaries. Offsets refer to the original ``ParsedDocument.content``. The default overlap adapts to small chunk sizes; an explicit overlap must be smaller than ``max_chars``.
+
+Normalization supports Unicode NFC/NFKC/NFD/NFKD, whitespace cleanup, soft-hyphen removal and line-wrap dehyphenation. These operations can change text offsets; normalize before chunking or evidence extraction when normalized text is the intended downstream source.
+
+Duplicate detection uses standard-library sequence matching and is quadratic in the number of eligible elements. It is intended for individual documents and modest element counts, not corpus-scale similarity search.
+
+PII detection is local and rule-based. It currently recognizes email addresses, US Social Security numbers, Luhn-valid payment card numbers, IPv4 addresses and phone numbers with sufficient context. It is not a complete compliance-grade detector and may miss jurisdiction-specific identifiers or contextual PII. Review results before using them for regulatory decisions.
+
+Redaction creates a separate ``ParsedDocument``. Its audit trail deliberately omits the original sensitive values, and arbitrary loader metadata is not copied into the redacted output because metadata may itself contain OCR text or PII. Source identity and structural page/layout information are retained. The original input remains unchanged. For production workflows, store the original and redacted artifacts under separate access controls and validate redaction against the rendered output, not only extracted text.
+
 ## Documentation
 
 Full documentation is available at: https://pulkit12dhingra.github.io/automated-document-parser/
@@ -253,7 +292,8 @@ automated_document_parser/
 ├── core.py                 # Backwards-compatible DocumentParser API
 ├── processor.py            # Recommended DocumentProcessor API
 ├── models.py                # ParsedDocument and DocumentElement models
-└── intelligence/            # Classification, entities and evidence-linked extraction
+├── intelligence/            # Classification, entities and evidence-linked extraction
+└── transformation/          # Chunking, normalization, deduplication and privacy
 ```
 
 ## Changelog
