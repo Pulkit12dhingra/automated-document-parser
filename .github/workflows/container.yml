@@ -19,6 +19,7 @@ on:
       - 'Dockerfile'
       - '.dockerignore'
       - 'compose.yaml'
+      - 'monitoring/**'
       - '.env.example'
       - 'src/**'
       - 'pyproject.toml'
