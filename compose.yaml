@@ -59,11 +59,10 @@ services:
         condition: service_healthy
     command:
       - --config.file=/etc/prometheus/prometheus.yml
-      - --config.expand-env
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=15d
-    environment:
-      ADP_API_KEY: ${ADP_API_KEY:?Set ADP_API_KEY in .env}
+    secrets:
+      - adp_api_key
     ports:
       - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     volumes:
@@ -110,3 +109,7 @@ volumes:
   adp-data:
   prometheus-data:
   grafana-data:
+
+secrets:
+  adp_api_key:
+    environment: ADP_API_KEY
