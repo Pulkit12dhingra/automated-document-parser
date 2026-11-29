@@ -2,7 +2,7 @@
 
 - **Priority:** P0
 - **Tracking key:** `ADP-01-BACKUP-RESTORE`
-- **Status:** Implementation complete locally; awaiting GitHub CI and review.
+- **Status:** Implementation and GitHub CI complete; ready for review.
 - **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
 
 ## Objective
@@ -31,7 +31,7 @@ Provide safe, repeatable backup and recovery for the SQLite-backed application s
 - [x] Full test suite and coverage review
 - [x] Ruff lint and format checks
 - [x] Documentation build with warnings treated as errors
-- [ ] Relevant CI/security/container checks (pending GitHub Actions)
+- [x] Relevant CI/security/container checks (GitHub Actions passed on the PR head)
 - [x] Review backward compatibility and update CHANGELOG/README as appropriate
 
 ## Implementation notes
