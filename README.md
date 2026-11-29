@@ -584,16 +584,24 @@ A preconfigured Prometheus and Grafana stack is available through the optional
 Compose profile. The default API-only deployment does not start either service.
 
 1. Set a unique `GRAFANA_ADMIN_PASSWORD` in your uncommitted `.env` file.
-2. Start the monitoring profile:
+2. Create the file-backed Prometheus API-key secret (the value must match `ADP_API_KEY`):
+
+   ```bash
+   set -a && . ./.env && set +a
+   mkdir -p .secrets
+   (umask 077; printf '%s' "$ADP_API_KEY" > .secrets/adp_api_key)
+   ```
+
+3. Start the monitoring profile:
 
    ```bash
    docker compose --profile monitoring up --build -d
    ```
 
-3. Open Grafana at http://127.0.0.1:3000 and sign in with the configured
+4. Open Grafana at http://127.0.0.1:3000 and sign in with the configured
    administrator credentials. The **ADP Operations Overview** dashboard and
    Prometheus datasource are provisioned automatically.
-4. Prometheus is available at http://127.0.0.1:9090. It scrapes the protected
+5. Prometheus is available at http://127.0.0.1:9090. It scrapes the protected
    API metrics endpoint every 15 seconds using the API key over the private
    Compose network.
 
