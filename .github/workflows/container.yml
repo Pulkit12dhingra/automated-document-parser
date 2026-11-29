@@ -42,10 +42,10 @@ jobs:
           GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
         run: |
           docker compose --profile monitoring config --quiet
-          docker run --rm --volume "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
-            prom/prometheus:v3.5.0 promtool check config /etc/prometheus/prometheus.yml
-          docker run --rm --volume "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
-            prom/prometheus:v3.5.0 promtool check rules /etc/prometheus/alerts.yml
+          docker run --rm --entrypoint=/bin/promtool --volume "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint=/bin/promtool --volume "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v3.5.0 check rules /etc/prometheus/alerts.yml
           python -m json.tool monitoring/grafana/dashboards/adp-overview.json >/dev/null
 
       - name: Build production image
