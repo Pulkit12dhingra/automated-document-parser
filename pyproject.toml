@@ -57,6 +57,7 @@ ai = [
     "transformers>=4.45",
 ]
 vector = ["faiss-cpu>=1.8"]
+openai = ["openai>=1.0,<3.0"]
 docs = ["sphinx>=8.2", "sphinx-rtd-theme>=3.0"]
 dev = [
     "ruff>=0.14.4,<0.18",
@@ -88,6 +89,7 @@ all = [
     "sentence-transformers>=3.0",
     "transformers>=4.45",
     "faiss-cpu>=1.8",
+    "openai>=1.0,<3.0",
     "sphinx>=8.2",
     "sphinx-rtd-theme>=3.0",
 ]

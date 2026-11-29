@@ -364,6 +364,33 @@ To reuse an already populated index without paying to re-embed the documents,
 pass `index_embeddings=False` when creating the retriever. The embedding
 backend is still used to embed each query. SQLite performs exact cosine search
 and is intended for durable local or modest-sized collections, not distributed
-or approximate nearest-neighbour workloads. For offline retrieval evaluation,
-use `evaluate_retrieval` with relevance judgements. The module exposes
-Precision@K, Recall@K, Mean Reciprocal Rank, and nDCG@K.
+or approximate nearest-neighbour workloads.
+
+The optional `OpenAICompatibleEmbedder` adapter connects to OpenAI and
+compatible embedding endpoints. Install the SDK with
+`pip install automated-document-parser[openai]` and set `OPENAI_API_KEY`:
+
+```python
+from automated_document_parser import OpenAICompatibleEmbedder
+
+embedder = OpenAICompatibleEmbedder(model="text-embedding-3-small")
+```
+
+For a local Ollama server exposing its OpenAI-compatible API, configure its
+endpoint and model instead:
+
+```python
+embedder = OpenAICompatibleEmbedder(
+    model="nomic-embed-text",
+    base_url="http://localhost:11434/v1",
+    api_key="ollama",  # local server placeholder; no hosted key is sent
+)
+```
+
+The SDK is imported lazily; the base package remains lightweight. Embedding
+requests are batched, ordered by provider response index, and checked for
+missing, malformed, non-finite, or inconsistent vectors. A reranker can be
+passed to `create_retriever`; it receives the query and candidate texts.
+For offline retrieval evaluation, use `evaluate_retrieval` with relevance
+judgements. The module exposes Precision@K, Recall@K, Mean Reciprocal Rank, and
+nDCG@K.
