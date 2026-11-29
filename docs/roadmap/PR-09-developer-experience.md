@@ -2,7 +2,7 @@
 
 - **Priority:** P2
 - **Tracking key:** `ADP-09-DEVELOPER-EXPERIENCE`
-- **Status:** Implementation complete locally; GitHub CI pending.
+- **Status:** Implementation and local validation complete; GitHub CI pending.
 - **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
 
 ## Objective
@@ -19,11 +19,11 @@ Make the platform easier to install, configure, integrate and extend for externa
 
 ## Acceptance criteria
 
-- [ ] Fresh clone setup and test instructions work as documented.
-- [ ] Configuration errors identify the invalid setting and expected format without leaking secrets.
-- [ ] Public examples run against supported interfaces.
-- [ ] Python typing and package exports remain consistent.
-- [ ] Contributor documentation covers formatting, linting, tests and docs builds.
+- [x] Fresh clone setup and test instructions work as documented.
+- [x] Configuration errors identify the invalid setting and expected format without leaking secrets.
+- [x] Public examples run against supported interfaces.
+- [x] Python typing and package exports remain consistent.
+- [x] Contributor documentation covers formatting, linting, tests and docs builds.
 
 ## Validation plan
 
