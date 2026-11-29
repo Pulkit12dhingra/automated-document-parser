@@ -74,6 +74,29 @@ Document Intelligence
    :members:
    :undoc-members:
 
+Document Transformation and Privacy
+------------------------------------
+
+.. automodule:: automated_document_parser.transformation
+   :members:
+   :undoc-members:
+
+.. automodule:: automated_document_parser.transformation.chunking
+   :members:
+   :undoc-members:
+
+.. automodule:: automated_document_parser.transformation.normalization
+   :members:
+   :undoc-members:
+
+.. automodule:: automated_document_parser.transformation.deduplication
+   :members:
+   :undoc-members:
+
+.. automodule:: automated_document_parser.transformation.privacy
+   :members:
+   :undoc-members:
+
 Configuration
 -------------
 

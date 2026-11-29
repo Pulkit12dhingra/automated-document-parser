@@ -1,6 +1,6 @@
 """High-level document processing API."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +13,17 @@ from .intelligence.models import (
     StructuredExtraction,
 )
 from .models import ParsedDocument
+from .transformation import (
+    DocumentChunk,
+    DuplicateReport,
+    PIIMatch,
+    RedactionResult,
+    chunk_document,
+    detect_duplicates,
+    detect_pii,
+    normalize_document,
+    redact_document,
+)
 
 
 class DocumentProcessor:
@@ -65,3 +76,49 @@ class DocumentProcessor:
     ) -> StructuredExtraction:
         """Extract a JSON-Schema-shaped payload with field-level evidence."""
         return self.intelligence.extract(document, schema)
+
+    def chunk(
+        self,
+        document: ParsedDocument,
+        *,
+        max_chars: int = 2000,
+        overlap: int | None = None,
+        respect_element_boundaries: bool = True,
+    ) -> tuple[DocumentChunk, ...]:
+        """Create structure-aware chunks with source offsets and page metadata."""
+        return chunk_document(
+            document,
+            max_chars=max_chars,
+            overlap=overlap,
+            respect_element_boundaries=respect_element_boundaries,
+        )
+
+    def normalize(self, document: ParsedDocument, **options: Any) -> ParsedDocument:
+        """Return a normalized copy while preserving the original document."""
+        return normalize_document(document, **options)
+
+    def find_duplicates(
+        self,
+        document: ParsedDocument,
+        *,
+        threshold: float = 0.92,
+        min_chars: int = 20,
+    ) -> DuplicateReport:
+        """Find exact and near-duplicate document elements."""
+        return detect_duplicates(document, threshold=threshold, min_chars=min_chars)
+
+    def detect_pii(
+        self, document: ParsedDocument, *, categories: Iterable[str] | None = None
+    ) -> tuple[PIIMatch, ...]:
+        """Detect supported PII categories without changing the document."""
+        return detect_pii(document, categories=categories)
+
+    def redact(
+        self,
+        document: ParsedDocument,
+        *,
+        categories: Iterable[str] | None = None,
+        replacement: str = "[REDACTED]",
+    ) -> RedactionResult:
+        """Return a redacted copy and an audit trail without sensitive values."""
+        return redact_document(document, categories=categories, replacement=replacement)
