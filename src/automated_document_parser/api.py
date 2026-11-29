@@ -157,6 +157,10 @@ def create_app(
     rate_limit_requests: int = 120,
     rate_limit_window_seconds: float = 60.0,
     rate_limit_max_clients: int = 10_000,
+    max_job_attempts: int = 3,
+    retry_base_delay: float = 1.0,
+    retry_max_delay: float = 30.0,
+    retry_jitter_fraction: float = 0.2,
 ):
     """Create an API app around injected pipeline and durable job storage.
 
@@ -174,7 +178,7 @@ def create_app(
     store. The app starts and stops only the worker it is given or creates.
     """
     try:
-        from fastapi import FastAPI, HTTPException, Query
+        from fastapi import FastAPI, HTTPException, Query, Request
         from fastapi.responses import JSONResponse, Response
         from pydantic import BaseModel, ConfigDict, Field
 
@@ -255,7 +259,14 @@ def create_app(
         worker.job_store is not job_store or worker.pipeline is not pipeline
     ):
         raise ValueError("injected worker must use the supplied pipeline and job_store")
-    ingestion_worker = worker or IngestionWorker(job_store, pipeline)
+    ingestion_worker = worker or IngestionWorker(
+        job_store,
+        pipeline,
+        max_attempts=max_job_attempts,
+        retry_base_delay=retry_base_delay,
+        retry_max_delay=retry_max_delay,
+        retry_jitter_fraction=retry_jitter_fraction,
+    )
     ingestion_worker.source_validator = validate_source
 
     @asynccontextmanager
@@ -485,21 +496,32 @@ def create_app(
         )
 
     @app.post("/v1/jobs", status_code=202)
-    def submit_job(payload: CreateJobRequest):
-        """Queue one allowed local document for background ingestion."""
+    def submit_job(request: Request, payload: CreateJobRequest):
+        """Queue one allowed local document; Idempotency-Key safely deduplicates retries."""
         source = validate_source(payload.source)
-        job = job_store.enqueue(source)
-        metrics.observe_job_enqueued()
-        logger.info(
-            "Ingestion job enqueued",
-            extra={
-                "event": "job_enqueued",
-                "job_id": job.id,
-                "source_name": source.name,
-            },
-        )
+        try:
+            job, created = job_store.enqueue_with_status(
+                source, idempotency_key=request.headers.get("Idempotency-Key")
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if created:
+            metrics.observe_job_enqueued()
+            logger.info(
+                "Ingestion job enqueued",
+                extra={
+                    "event": "job_enqueued",
+                    "job_id": job.id,
+                    "source_name": source.name,
+                },
+            )
+        else:
+            logger.info(
+                "Idempotent ingestion submission replayed",
+                extra={"event": "job_idempotency_replayed", "job_id": job.id},
+            )
         return JSONResponse(
-            status_code=202,
+            status_code=202 if created else 200,
             content=job.to_dict(),
             headers={"Location": f"/v1/jobs/{job.id}"},
         )
