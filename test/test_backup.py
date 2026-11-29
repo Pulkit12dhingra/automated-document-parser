@@ -186,3 +186,20 @@ def test_interrupted_backup_cleans_staging_directory(tmp_path, monkeypatch):
             destination=destination,
         )
     assert list(destination.iterdir()) == []
+
+
+def test_restore_rejects_manifest_with_empty_database_entry(tmp_path):
+    index, jobs, _ = _create_state(tmp_path)
+    result = create_backup(
+        index_database=index,
+        jobs_database=jobs,
+        destination=tmp_path / "backups",
+    )
+    backup = tmp_path / "backups" / result["backup"].split("/")[-1]
+    manifest_path = backup / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["databases"]["index"] = None
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid database inventory"):
+        restore_backup(backup=backup, target=tmp_path / "restored")
+    assert not (tmp_path / "restored").exists()

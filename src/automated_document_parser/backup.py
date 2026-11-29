@@ -94,8 +94,17 @@ def _read_manifest(backup_dir: Path) -> dict[str, Any]:
         not isinstance(databases, dict)
         or not databases
         or set(databases) - set(_DATABASES)
+        or any(not isinstance(entry, dict) for entry in databases.values())
     ):
         raise ValueError("Backup manifest contains an invalid database inventory")
+    if not isinstance(manifest.get("created_at"), str):
+        raise TypeError("Backup manifest creation timestamp must be a string")
+    try:
+        datetime.fromisoformat(manifest["created_at"])
+    except ValueError as exc:
+        raise ValueError(
+            "Backup manifest contains an invalid creation timestamp"
+        ) from exc
     return manifest
 
 
@@ -104,17 +113,28 @@ def _verified_backup_files(
 ) -> dict[str, Path]:
     verified: dict[str, Path] = {}
     for kind, (expected_name, expected_table) in _DATABASES.items():
-        entry = manifest["databases"].get(kind)
-        if entry is None:
+        if kind not in manifest["databases"]:
             continue
-        if not isinstance(entry, dict) or entry.get("file") != expected_name:
+        entry = manifest["databases"][kind]
+        if entry.get("file") != expected_name:
             raise ValueError(f"Invalid backup entry for {kind} database")
+        size_bytes = entry.get("size_bytes")
+        checksum = entry.get("sha256")
+        if (
+            isinstance(size_bytes, bool)
+            or not isinstance(size_bytes, int)
+            or size_bytes < 0
+            or not isinstance(checksum, str)
+            or len(checksum) != 64
+            or any(character not in "0123456789abcdef" for character in checksum)
+        ):
+            raise ValueError(f"Invalid size or checksum metadata for {kind} database")
         path = backup_dir / expected_name
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"Backup database is missing or unsafe: {expected_name}")
-        if path.stat().st_size != entry.get("size_bytes"):
+        if path.stat().st_size != size_bytes:
             raise ValueError(f"Backup size verification failed: {expected_name}")
-        if _sha256(path) != entry.get("sha256"):
+        if _sha256(path) != checksum:
             raise ValueError(f"Backup checksum verification failed: {expected_name}")
         _validate_database(path, expected_table)
         verified[kind] = path
