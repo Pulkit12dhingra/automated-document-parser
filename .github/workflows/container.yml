@@ -7,6 +7,7 @@ on:
       - 'Dockerfile'
       - '.dockerignore'
       - 'compose.yaml'
+      - 'monitoring/**'
       - '.env.example'
       - 'src/**'
       - 'pyproject.toml'
@@ -33,6 +34,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
+      - name: Validate monitoring configuration
+        env:
+          ADP_API_KEY: ci-monitoring-secret
+          GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
+        run: |
+          docker compose --profile monitoring config --quiet
+          docker run --rm --volume "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v3.5.0 promtool check config /etc/prometheus/prometheus.yml
+          docker run --rm --volume "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v3.5.0 promtool check rules /etc/prometheus/alerts.yml
+          python -m json.tool monitoring/grafana/dashboards/adp-overview.json >/dev/null
 
       - name: Build production image
         run: docker build --pull -t automated-document-parser:ci .
