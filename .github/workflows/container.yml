@@ -119,6 +119,8 @@ jobs:
           umask 077
           mkdir -p .secrets
           chmod 700 .secrets
+          # The config-validation step has already made this file read-only.
+          chmod 600 .secrets/adp_api_key
           printf '%s' "$ADP_API_KEY" > .secrets/adp_api_key
           chmod 444 .secrets/adp_api_key
           docker compose --profile monitoring up --build --detach
