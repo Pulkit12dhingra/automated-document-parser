@@ -112,3 +112,21 @@ protect log access and apply an appropriate retention policy.
 Responses include basic API security headers (`X-Content-Type-Options`,
 `Referrer-Policy` and `Cache-Control`). These headers do not replace TLS,
 CORS policy, authentication, network segmentation or upstream request limits.
+
+
+## Repository security automation
+
+Pull requests run the Python test/lint/build workflow, the container build and
+smoke test, the Sphinx documentation build, GitGuardian secret scanning (when
+configured for the repository), and CodeQL static analysis. The scheduled
+dependency audit resolves compatible versions across the supported optional
+extras, runs ``pip-audit`` and publishes a CycloneDX dependency SBOM as a GitHub
+Actions artifact. Dependabot checks GitHub Actions and Python dependencies
+weekly. Release publishing uses PyPI trusted publishing and is restricted to
+version tags after release validation.
+
+Workflow permissions are read-only by default and elevated only on the deploy
+and release jobs that require them. Actions are pinned to reviewed immutable
+commit SHAs; Dependabot proposes updates. These checks reduce risk but do not
+prove the absence of vulnerabilities. Review findings, update dependencies,
+and use a protected branch with required checks for repository enforcement.
