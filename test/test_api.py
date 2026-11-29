@@ -38,7 +38,9 @@ def _client(tmp_path, *, api_key=None, max_file_size_bytes=1024, start_worker=Tr
 def test_api_requires_authentication_when_api_key_configured(tmp_path):
     client, _, vectors, jobs = _client(tmp_path, api_key="secret")
     try:
-        assert client.get("/healthz").status_code == 200
+        health = client.get("/healthz")
+        assert health.status_code == 200
+        assert "last_error" not in health.json()["worker"]
         assert client.get("/v1/jobs").status_code == 401
         assert (
             client.get("/v1/jobs", headers={"X-API-Key": "secret"}).status_code == 200

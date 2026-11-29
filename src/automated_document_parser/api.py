@@ -146,10 +146,13 @@ def create_app(
 
     @app.get("/healthz")
     def health() -> dict[str, Any]:
-        """Liveness and worker/queue operational state."""
+        """Liveness and non-sensitive worker/queue operational state."""
+        worker_health = ingestion_worker.health()
+        last_error = worker_health.pop("last_error", None)
+        worker_health["has_error"] = bool(last_error)
         return {
             "status": "ok",
-            "worker": ingestion_worker.health(),
+            "worker": worker_health,
             "jobs": job_store.counts(),
         }
 
