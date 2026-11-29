@@ -19,6 +19,7 @@ from .base import BasePDFLoader, PDFLoaderMethod
 from .loader import PDFLoader, load_pdf
 from .mathpix_loader import MathpixPDFLoader
 from .opendataloader_loader import OpenDataLoaderPDFLoader
+from .pdfplumber_layout_loader import PDFPlumberLayoutLoader
 from .pdfplumber_loader import PDFPlumberLoader
 from .pymupdf4llm_loader import PyMuPDF4LLMLoader
 from .pymupdf_loader import PyMuPDFLoader
@@ -34,6 +35,7 @@ __all__ = [
     "OpenDataLoaderPDFLoader",
     "PDFLoader",
     "PDFLoaderMethod",
+    "PDFPlumberLayoutLoader",
     "PDFPlumberLoader",
     "PyMuPDF4LLMLoader",
     "PyMuPDFLoader",

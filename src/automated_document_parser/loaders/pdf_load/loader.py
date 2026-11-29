@@ -10,6 +10,7 @@ from langchain_core.documents import Document
 from .base import BasePDFLoader, PDFLoaderMethod
 from .mathpix_loader import MathpixPDFLoader
 from .opendataloader_loader import OpenDataLoaderPDFLoader
+from .pdfplumber_layout_loader import PDFPlumberLayoutLoader
 from .pdfplumber_loader import PDFPlumberLoader
 from .pymupdf4llm_loader import PyMuPDF4LLMLoader
 from .pymupdf_loader import PyMuPDFLoader
@@ -27,6 +28,7 @@ PDF_LOADER_REGISTRY = {
     "amazon_textract": AmazonTextractPDFLoader,
     "mathpix": MathpixPDFLoader,
     "pdfplumber": PDFPlumberLoader,
+    "pdfplumber-layout": PDFPlumberLayoutLoader,
     "pypdfium2": PyPDFium2Loader,
     "pymupdf": PyMuPDFLoader,
     "pymupdf4llm": PyMuPDF4LLMLoader,
@@ -57,8 +59,9 @@ class PDFLoader:
 
         Args:
             file_path: Path to PDF file or URL (for amazon_textract)
-            method: Loading method such as ``pypdf``, ``unstructured`` or
-                ``amazon_textract``. Custom names are accepted with ``loader_class``.
+            method: Loading method such as ``pypdf``, ``pdfplumber-layout``,
+                ``unstructured`` or ``amazon_textract``. Custom names are accepted
+                with ``loader_class``.
             loader_class: Optional custom loader class inheriting from BasePDFLoader.
                 When provided, it takes precedence over ``method``.
             **kwargs: Backend-specific options. Textract accepts ``client`` and
@@ -138,7 +141,7 @@ def load_pdf(
 
     Args:
         file_path: Path to PDF file or URL
-        method: Loading method - 'pypdf' (default), 'unstructured', or 'amazon_textract'
+        method: Loading method such as 'pypdf' (default) or 'pdfplumber-layout'.
         loader_class: Optional custom loader class inheriting from BasePDFLoader
         **kwargs: Additional arguments for the loader
 

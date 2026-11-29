@@ -38,7 +38,7 @@ class DocumentParser:
             file_path: Path to the document file
             pdf_loader_method: Method to use for PDF files (default: 'pypdf').
                 Options: 'pypdf', 'unstructured', 'amazon_textract', 'mathpix',
-                'pdfplumber', 'pypdfium2', 'pymupdf', 'pymupdf4llm', 'opendataloader'
+                'pdfplumber', 'pdfplumber-layout', 'pypdfium2', 'pymupdf', 'pymupdf4llm', 'opendataloader'
             encoding: Encoding for text, CSV, HTML and JSON files (default: "utf-8").
             jq_schema: Optional jq expression for selecting JSON values. Custom
                 expressions require the ``json`` extra; the default ``.`` does not.
@@ -112,7 +112,7 @@ class DocumentParser:
             file_paths: List of file paths
             pdf_loader_method: Method to use for PDF files (default: 'pypdf').
                 Options: 'pypdf', 'unstructured', 'amazon_textract', 'mathpix',
-                'pdfplumber', 'pypdfium2', 'pymupdf', 'pymupdf4llm', 'opendataloader'
+                'pdfplumber', 'pdfplumber-layout', 'pypdfium2', 'pymupdf', 'pymupdf4llm', 'opendataloader'
             encoding: Encoding for text, CSV, HTML and JSON files (default: "utf-8").
             strict: Re-raise the first error instead of recording an empty result.
             jq_schema: Optional jq expression for selecting JSON values.
