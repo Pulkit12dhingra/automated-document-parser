@@ -42,7 +42,10 @@ jobs:
           GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
         run: |
           docker compose --profile monitoring config --quiet
-          docker run --rm --entrypoint=/bin/promtool --volume "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
+          printf '%s' "$ADP_API_KEY" > "$RUNNER_TEMP/adp_api_key"
+          docker run --rm --entrypoint=/bin/promtool \
+            --volume "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
+            --volume "$RUNNER_TEMP/adp_api_key:/run/secrets/adp_api_key:ro" \
             prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
           docker run --rm --entrypoint=/bin/promtool --volume "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
             prom/prometheus:v3.5.0 check rules /etc/prometheus/alerts.yml
