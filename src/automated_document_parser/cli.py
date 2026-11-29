@@ -235,6 +235,9 @@ def _serve(args: argparse.Namespace) -> int:
             allowed_roots=args.allowed_root,
             api_key=api_key,
             max_file_size_bytes=args.max_file_size_mb * 1024 * 1024,
+            rate_limit_requests=args.rate_limit_requests,
+            rate_limit_window_seconds=args.rate_limit_window_seconds,
+            rate_limit_max_clients=args.rate_limit_max_clients,
         )
         uvicorn.run(
             app,
@@ -337,6 +340,24 @@ def build_parser() -> argparse.ArgumentParser:
     serve_parser.add_argument("--api-key-env", default="ADP_API_KEY")
     serve_parser.add_argument("--max-file-size-mb", type=int, default=100)
     serve_parser.add_argument(
+        "--rate-limit-requests",
+        type=int,
+        default=120,
+        help="Maximum requests per client per rate-limit window (default: 120)",
+    )
+    serve_parser.add_argument(
+        "--rate-limit-window-seconds",
+        type=float,
+        default=60.0,
+        help="Sliding-window duration in seconds (default: 60)",
+    )
+    serve_parser.add_argument(
+        "--rate-limit-max-clients",
+        type=int,
+        default=10_000,
+        help="Maximum in-memory client entries (default: 10000)",
+    )
+    serve_parser.add_argument(
         "--log-level",
         choices=("critical", "error", "warning", "info", "debug"),
         default="info",
@@ -393,6 +414,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error("--max-file-size-mb must be at least 1")
         if getattr(args, "retention_count", 0) < 0:
             parser.error("--retention-count must be non-negative")
+        if getattr(args, "rate_limit_requests", 1) < 1:
+            parser.error("--rate-limit-requests must be at least 1")
+        if getattr(args, "rate_limit_window_seconds", 1.0) <= 0:
+            parser.error("--rate-limit-window-seconds must be positive")
+        if getattr(args, "rate_limit_max_clients", 1) < 1:
+            parser.error("--rate-limit-max-clients must be at least 1")
         configure_logging(getattr(args, "log_level", "info"))
         return args.handler(args)
     except KeyboardInterrupt:

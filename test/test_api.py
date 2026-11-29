@@ -20,7 +20,15 @@ from automated_document_parser.logging_config import configure_logging
 from automated_document_parser.retrieval import SQLiteVectorStore
 
 
-def _client(tmp_path, *, api_key=None, max_file_size_bytes=1024, start_worker=True):
+def _client(
+    tmp_path,
+    *,
+    api_key=None,
+    max_file_size_bytes=1024,
+    start_worker=True,
+    rate_limit_requests=120,
+    rate_limit_window_seconds=60.0,
+):
     root = tmp_path / "allowed"
     root.mkdir()
     vector_store = SQLiteVectorStore(tmp_path / "vectors.sqlite3")
@@ -35,6 +43,8 @@ def _client(tmp_path, *, api_key=None, max_file_size_bytes=1024, start_worker=Tr
         api_key=api_key,
         max_file_size_bytes=max_file_size_bytes,
         start_worker=start_worker,
+        rate_limit_requests=rate_limit_requests,
+        rate_limit_window_seconds=rate_limit_window_seconds,
     )
     return TestClient(app), root, vector_store, job_store
 
@@ -97,6 +107,12 @@ def test_api_restricts_sources_to_allowed_root_and_regular_files(tmp_path):
             headers={"content-type": "application/json"},
         )
         assert oversized_body.status_code == 413
+        chunked_oversized_body = client.post(
+            "/v1/jobs",
+            content=iter([b" " * 9000, b" " * 9000]),
+            headers={"content-type": "application/json"},
+        )
+        assert chunked_oversized_body.status_code == 413
         symlink = root / "outside-link.txt"
         symlink.symlink_to(outside)
         escaped = client.post("/v1/jobs", json={"source": str(symlink)})
@@ -154,13 +170,14 @@ def test_api_worker_processes_job_and_searches_index(tmp_path):
         jobs.close()
 
 
-def test_api_exposes_job_cancellation_retry_and_worker_controls(tmp_path):
+def test_api_exposes_job_cancellation_retry_and_worker_controls(tmp_path, caplog):
     client, root, vectors, jobs = _client(tmp_path, start_worker=False)
     queued_source = root / "queued.txt"
     queued_source.write_text("A queued document", encoding="utf-8")
     failed_source = root / "failed.txt"
     failed_source.write_text("A failed document", encoding="utf-8")
     try:
+        caplog.set_level(logging.INFO, logger="automated_document_parser.api")
         with client:
             failed = jobs.enqueue(failed_source)
             jobs.claim_next()
@@ -188,6 +205,23 @@ def test_api_exposes_job_cancellation_retry_and_worker_controls(tmp_path):
             resumed = client.post("/v1/worker/resume")
             assert resumed.status_code == 200
             assert resumed.json()["paused"] is False
+        audit_events = {
+            record.event
+            for record in caplog.records
+            if getattr(record, "event", None)
+            in {
+                "job_cancel_requested",
+                "job_retry_requested",
+                "worker_paused",
+                "worker_resumed",
+            }
+        }
+        assert audit_events == {
+            "job_cancel_requested",
+            "job_retry_requested",
+            "worker_paused",
+            "worker_resumed",
+        }
     finally:
         client.close()
         vectors.close()
@@ -431,3 +465,139 @@ def test_liveness_stays_healthy_when_job_store_is_unavailable(tmp_path):
     finally:
         client.close()
         vectors.close()
+
+
+def test_api_rate_limits_per_client_and_exempts_health_probes(tmp_path, caplog):
+    client, _, vectors, jobs = _client(
+        tmp_path,
+        start_worker=False,
+        rate_limit_requests=2,
+        rate_limit_window_seconds=60,
+    )
+    try:
+        assert client.get("/healthz").status_code == 200
+        first = client.get("/v1/jobs")
+        second = client.get("/v1/jobs")
+        with caplog.at_level(logging.WARNING, logger="automated_document_parser.api"):
+            limited = client.get("/v1/jobs")
+        assert first.status_code == second.status_code == 200
+        assert first.headers["x-ratelimit-limit"] == "2"
+        assert first.headers["x-ratelimit-remaining"] == "1"
+        assert second.headers["x-ratelimit-remaining"] == "0"
+        assert limited.status_code == 429
+        assert limited.headers["retry-after"]
+        assert limited.headers["x-ratelimit-remaining"] == "0"
+        audit_events = [
+            record
+            for record in caplog.records
+            if getattr(record, "event", None) == "security_rate_limit_exceeded"
+        ]
+        assert len(audit_events) == 1
+        assert audit_events[0].client_ip == "testclient"
+        assert client.get("/healthz").status_code == 200
+        assert client.get("/readyz").status_code in {200, 503}
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()
+
+
+def test_rate_limit_window_expires_old_requests(tmp_path, monkeypatch):
+    import automated_document_parser.api as api_module
+
+    client, _, vectors, jobs = _client(
+        tmp_path, start_worker=False, rate_limit_requests=1, rate_limit_window_seconds=5
+    )
+    clock = [100.0]
+    monkeypatch.setattr(api_module.time, "monotonic", lambda: clock[0])
+    try:
+        assert client.get("/v1/jobs").status_code == 200
+        assert client.get("/v1/jobs").status_code == 429
+        clock[0] = 106.0
+        assert client.get("/v1/jobs").status_code == 200
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()
+
+
+def test_rate_limiter_bounds_client_state():
+    from automated_document_parser.api import _InMemoryRateLimiter
+
+    limiter = _InMemoryRateLimiter(limit=1, window_seconds=60, max_clients=2)
+    assert limiter.check("client-a", 1.0)[0]
+    assert limiter.check("client-b", 1.0)[0]
+    assert limiter.check("client-c", 1.0)[0]
+    assert len(limiter._requests) == 2
+
+
+def test_security_headers_are_set_on_api_responses(tmp_path):
+    client, _, vectors, jobs = _client(tmp_path, start_worker=False)
+    try:
+        response = client.get("/healthz")
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["referrer-policy"] == "no-referrer"
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["x-request-id"]
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()
+
+
+def test_authentication_failure_is_audited_without_logging_credentials(
+    tmp_path, caplog
+):
+    client, _, vectors, jobs = _client(
+        tmp_path, api_key="top-secret", start_worker=False
+    )
+    try:
+        with caplog.at_level(logging.WARNING, logger="automated_document_parser.api"):
+            response = client.get("/v1/jobs", headers={"X-API-Key": "wrong-secret"})
+        assert response.status_code == 401
+        records = [
+            record
+            for record in caplog.records
+            if getattr(record, "event", None) == "security_authentication_failed"
+        ]
+        assert len(records) == 1
+        assert records[0].client_ip == "testclient"
+        assert "top-secret" not in caplog.text
+        assert "wrong-secret" not in caplog.text
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()
+
+
+def test_api_rejects_invalid_rate_limit_configuration(tmp_path):
+    with SQLiteJobStore(tmp_path / "jobs.sqlite3") as jobs:
+        pipeline = DocumentIngestionPipeline()
+        with pytest.raises(ValueError, match="rate_limit_requests"):
+            create_app(
+                pipeline=pipeline,
+                job_store=jobs,
+                allowed_roots=[tmp_path],
+                rate_limit_requests=0,
+            )
+        with pytest.raises(ValueError, match="rate_limit_window_seconds"):
+            create_app(
+                pipeline=pipeline,
+                job_store=jobs,
+                allowed_roots=[tmp_path],
+                rate_limit_window_seconds=0,
+            )
+        with pytest.raises(ValueError, match="rate_limit_window_seconds"):
+            create_app(
+                pipeline=pipeline,
+                job_store=jobs,
+                allowed_roots=[tmp_path],
+                rate_limit_window_seconds=float("nan"),
+            )
+        with pytest.raises(ValueError, match="rate_limit_requests"):
+            create_app(
+                pipeline=pipeline,
+                job_store=jobs,
+                allowed_roots=[tmp_path],
+                rate_limit_requests=1.5,
+            )

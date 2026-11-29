@@ -201,3 +201,22 @@ def test_restore_cli_refuses_existing_target(tmp_path, capsys):
     target.mkdir()
     assert main(["restore", backup, "--target-dir", str(target)]) == 1
     assert "refusing to overwrite" in capsys.readouterr().err
+
+
+def test_serve_cli_exposes_rate_limit_configuration():
+    args = build_parser().parse_args(
+        [
+            "serve",
+            "--allowed-root",
+            ".",
+            "--rate-limit-requests",
+            "60",
+            "--rate-limit-window-seconds",
+            "30",
+            "--rate-limit-max-clients",
+            "500",
+        ]
+    )
+    assert args.rate_limit_requests == 60
+    assert args.rate_limit_window_seconds == 30
+    assert args.rate_limit_max_clients == 500

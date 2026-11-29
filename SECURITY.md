@@ -79,3 +79,36 @@ checked-in `requirements.txt` is a Python 3.11-compatible pinned development/tes
 snapshot with package hashes; it is refreshed when selected development and
 backend dependencies are updated. Review advisory severity and fix versions
 before release rather than suppressing findings wholesale.
+
+
+## HTTP API security controls
+
+The optional FastAPI service uses constant-time API-key comparison when a key
+is configured. The CLI refuses non-loopback binds without the configured API
+key environment variable. API routes accept either `X-API-Key` or standard
+`Authorization: Bearer` credentials; `/healthz` and `/readyz` are the
+only unauthenticated routes. Protect remote access with TLS, network allowlists
+and a trusted reverse proxy. Do not expose the development server directly to
+the public internet.
+
+The API applies a bounded in-memory sliding-window limit of 120 requests per
+connecting client address per 60 seconds by default. Operators can configure
+the request budget, window and in-memory client-state cap with
+`--rate-limit-requests`, `--rate-limit-window-seconds` and
+`--rate-limit-max-clients`. Liveness and readiness probes are exempt.
+This limiter is per process, has bounded client-state memory, and is not a
+distributed rate limiter or denial-of-service boundary. When running behind a
+proxy, it intentionally ignores forwarded-IP headers; use network-level controls
+or a trusted gateway rate limiter rather than accepting arbitrary client-supplied
+forwarding headers. Run one API process per SQLite job database as documented.
+
+Authentication failures and rate-limit decisions produce structured audit
+records with the connecting peer address, route and event type. Credential
+values, request bodies and document contents are not included. Job retry,
+cancellation and worker pause/resume actions are also recorded by event and job
+identifier. Logs may contain client network addresses and job identifiers;
+protect log access and apply an appropriate retention policy.
+
+Responses include basic API security headers (`X-Content-Type-Options`,
+`Referrer-Policy` and `Cache-Control`). These headers do not replace TLS,
+CORS policy, authentication, network segmentation or upstream request limits.

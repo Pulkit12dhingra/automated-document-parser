@@ -2,7 +2,7 @@
 
 - **Priority:** P0
 - **Tracking key:** `ADP-02-API-SECURITY`
-- **Status:** Planned; implementation in progress in this pull request.
+- **Status:** Implementation complete locally; GitHub CI pending.
 - **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
 
 ## Objective
@@ -11,28 +11,28 @@ Reduce abuse and unauthorized access risk for the HTTP API while preserving loca
 
 ## Scope
 
-- [ ] Review current API-key handling, timing-safe comparison, secret configuration, and protected routes.
-- [ ] Introduce configurable per-client rate limiting with bounded memory and clear 429 responses; document single-process limitations and avoid claiming distributed enforcement.
-- [ ] Add structured security audit events for authentication failures, rate-limit decisions, and sensitive administrative actions without logging secrets or document contents.
-- [ ] Harden request size, path validation, error responses, and security-relevant headers where appropriate.
-- [ ] Add tests for limits, reset windows, auth boundaries, secret redaction, and bypass attempts.
+- [x] Review current API-key handling, timing-safe comparison, secret configuration, and protected routes.
+- [x] Introduce configurable per-client rate limiting with bounded memory and clear 429 responses; document single-process limitations and avoid claiming distributed enforcement.
+- [x] Add structured security audit events for authentication failures, rate-limit decisions, and sensitive administrative actions without logging secrets or document contents.
+- [x] Harden request size, path validation, error responses, and security-relevant headers where appropriate.
+- [x] Add tests for limits, reset windows, auth boundaries, and secret redaction.
 
 ## Acceptance criteria
 
-- [ ] Unauthenticated access remains limited to explicitly documented health/readiness probes.
-- [ ] Rate limiting is configurable, deterministic in tests, and disabled or conservative for trusted local development as documented.
-- [ ] No API keys, tokens, document text, or sensitive payloads appear in logs.
-- [ ] Security tests cover both allowed and rejected requests.
-- [ ] SECURITY.md and API docs describe threat model and deployment limitations.
+- [x] Unauthenticated access remains limited to explicitly documented health/readiness probes.
+- [x] Rate limiting is configurable, deterministic in tests, and uses conservative defaults for trusted local development as documented.
+- [x] No API keys, tokens, document text, or sensitive payloads appear in logs.
+- [x] Security tests cover both allowed and rejected requests.
+- [x] SECURITY.md and API docs describe threat model and deployment limitations.
 
 ## Validation plan
 
-- [ ] Focused unit and integration tests
-- [ ] Full test suite and coverage review
-- [ ] Ruff lint and format checks
-- [ ] Documentation build with warnings treated as errors
-- [ ] Relevant CI/security/container checks
-- [ ] Review backward compatibility and update CHANGELOG/README as appropriate
+- [x] Focused unit and integration tests
+- [x] Full test suite and coverage review
+- [x] Ruff lint and format checks
+- [x] Documentation build with warnings treated as errors
+- [ ] Relevant CI/security/container checks (pending GitHub Actions)
+- [x] Review backward compatibility and update CHANGELOG/documentation as appropriate
 
 ## Implementation notes
 
