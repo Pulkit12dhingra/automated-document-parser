@@ -320,6 +320,18 @@ name configured with ``--api-key-env``). Requests must then include the
 ``X-API-Key`` header, except for the liveness and readiness probes. Deploy behind a TLS
 reverse proxy and keep the key in a secret manager.
 
+Repository security automation
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The repository uses Python CI, container build/smoke tests, CodeQL static
+analysis, a scheduled dependency audit with CycloneDX SBOM artifacts, and
+weekly Dependabot updates for Python dependencies and GitHub Actions. Release
+workflows validate version/tag consistency and publish through PyPI trusted
+publishing. Workflow permissions are read-only by default and elevated only
+for the deployment/release jobs that need them. These automated checks are
+complementary and do not replace review or runtime security controls. See
+``SECURITY.md`` for the repository security process and limitations.
+
 Security controls
 ^^^^^^^^^^^^^^^^^
 
