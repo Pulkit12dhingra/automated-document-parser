@@ -1,0 +1,82 @@
+name: Container Build and Smoke Test
+
+on:
+  pull_request:
+    branches: [master, main]
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'compose.yaml'
+      - '.env.example'
+      - 'src/**'
+      - 'pyproject.toml'
+      - 'README.md'
+      - '.github/workflows/container.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'compose.yaml'
+      - '.env.example'
+      - 'src/**'
+      - 'pyproject.toml'
+      - 'README.md'
+      - '.github/workflows/container.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build production image
+        run: docker build --pull -t automated-document-parser:ci .
+
+      - name: Run container smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/adp-documents"
+          docker volume create adp-data-ci >/dev/null
+          cleanup() {
+            docker logs adp-container-ci || true
+            docker rm -f adp-container-ci >/dev/null 2>&1 || true
+            docker volume rm adp-data-ci >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run --detach             --name adp-container-ci             --read-only             --tmpfs /tmp:rw,noexec,nosuid,size=64m,mode=1777             --cap-drop ALL             --security-opt no-new-privileges:true             --publish 127.0.0.1:18000:8000             --env ADP_API_KEY=ci-smoke-test-secret             --volume "$RUNNER_TEMP/adp-documents:/documents:ro"             --volume adp-data-ci:/data             automated-document-parser:ci
+
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:18000/readyz >/dev/null; then
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              echo "Container did not become ready"
+              exit 1
+            fi
+            sleep 2
+          done
+
+          curl --silent --show-error --fail             http://127.0.0.1:18000/healthz >/dev/null
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}'             http://127.0.0.1:18000/metrics)" = "401"
+          curl --silent --show-error --fail             --header 'X-API-Key: ci-smoke-test-secret'             http://127.0.0.1:18000/metrics | grep -q 'adp_http_requests_total'
+          test "$(docker inspect --format '{{.Config.User}}' adp-container-ci)" = "10001:10001"
+
+          for attempt in $(seq 1 30); do
+            health_status="$(docker inspect --format '{{.State.Health.Status}}' adp-container-ci)"
+            if [ "$health_status" = "healthy" ]; then
+              break
+            fi
+            if [ "$health_status" = "unhealthy" ] || [ "$attempt" -eq 30 ]; then
+              echo "Container health check did not become healthy (status: $health_status)"
+              docker inspect --format '{{json .State.Health}}' adp-container-ci
+              exit 1
+            fi
+            sleep 2
+          done
