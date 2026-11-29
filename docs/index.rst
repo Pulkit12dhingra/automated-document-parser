@@ -454,6 +454,7 @@ Contents
    :maxdepth: 2
    :caption: Additional Resources
 
+   monitoring
    GitHub Repository <https://github.com/Pulkit12dhingra/automated-document-parser>
 
 Indices and tables
