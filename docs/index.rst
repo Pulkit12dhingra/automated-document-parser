@@ -332,6 +332,18 @@ for the deployment/release jobs that need them. These automated checks are
 complementary and do not replace review or runtime security controls. See
 ``SECURITY.md`` for the repository security process and limitations.
 
+Logging and correlation IDs
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The CLI emits structured JSON logs by default. Use ``--log-format human`` for
+readable local console output and ``--log-level`` to set verbosity. JSON records
+include a UTC timestamp, severity, logger, event and safe contextual fields.
+API request IDs are returned in ``X-Request-ID`` and attached to request logs;
+worker lifecycle logs use the durable job ID as their correlation ID. Secret-like
+fields and document/request-body content fields are redacted by the formatters.
+Applications can use ``correlation_context`` to bind a correlation ID to logs
+emitted in the current execution context.
+
 Security controls
 ^^^^^^^^^^^^^^^^^
 

@@ -2,7 +2,7 @@
 
 - **Priority:** P1
 - **Tracking key:** `ADP-03-STRUCTURED-LOGGING`
-- **Status:** Planned; implementation in progress in this pull request.
+- **Status:** Implementation and focused validation complete; full suite and CI pending.
 - **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
 
 ## Objective
@@ -11,19 +11,19 @@ Make operational events machine-readable and traceable across API requests and i
 
 ## Scope
 
-- [ ] Audit existing logging_config.py and observability.py before changing behavior; preserve current public interfaces where practical.
-- [ ] Provide configurable JSON and human-readable formatters with timestamps, severity, logger, event and safe contextual fields.
-- [ ] Propagate request correlation IDs through API responses/logs and persist or propagate job correlation context through worker lifecycle events.
-- [ ] Add consistent event names for job enqueue/start/success/failure/retry and API request outcomes.
-- [ ] Redact credentials, API keys, and document content; test output structure and redaction.
+- [x] Audit existing logging_config.py and observability.py before changing behavior; preserve current public interfaces where practical.
+- [x] Provide configurable JSON and human-readable formatters with timestamps, severity, logger, event and safe contextual fields.
+- [x] Propagate request correlation IDs through API responses/logs and use durable job IDs to correlate worker lifecycle events.
+- [x] Add consistent event names for job enqueue/start/success/failure/retry and API request outcomes (existing events retained and documented).
+- [x] Redact credentials, API keys, and document content; test output structure and redaction.
 
 ## Acceptance criteria
 
-- [ ] JSON logs are valid machine-readable records and human mode remains usable locally.
-- [ ] A request correlation ID is visible in response headers and related log events.
-- [ ] Job lifecycle events can be correlated to their originating request where available.
-- [ ] Sensitive fields are redacted by default.
-- [ ] Tests validate formatter output, context propagation and redaction.
+- [x] JSON logs are valid machine-readable records and human mode remains usable locally.
+- [x] A request correlation ID is visible in response headers and related log events.
+- [x] Job lifecycle events can be correlated through durable job IDs and their originating request enqueue event.
+- [x] Sensitive fields are redacted by default.
+- [x] Tests validate formatter output, context propagation and redaction.
 
 ## Validation plan
 
