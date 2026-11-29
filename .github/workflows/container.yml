@@ -41,9 +41,11 @@ jobs:
           ADP_API_KEY: ci-monitoring-secret
           GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
         run: |
+          umask 077
           mkdir -p .secrets
+          chmod 700 .secrets
           printf '%s' "$ADP_API_KEY" > .secrets/adp_api_key
-          chmod 600 .secrets/adp_api_key
+          chmod 444 .secrets/adp_api_key
           docker compose --profile monitoring config --quiet
           docker run --rm --entrypoint=/bin/promtool \
             --volume "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
@@ -114,9 +116,11 @@ jobs:
           trap cleanup EXIT
 
           export ADP_API_KEY GRAFANA_ADMIN_PASSWORD
+          umask 077
           mkdir -p .secrets
+          chmod 700 .secrets
           printf '%s' "$ADP_API_KEY" > .secrets/adp_api_key
-          chmod 600 .secrets/adp_api_key
+          chmod 444 .secrets/adp_api_key
           docker compose --profile monitoring up --build --detach
 
           for attempt in $(seq 1 45); do

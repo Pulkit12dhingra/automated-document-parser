@@ -23,8 +23,11 @@ Create a private file containing the exact same API key configured in
    set -a
    . ./.env
    set +a
+   umask 077
    mkdir -p .secrets
-   (umask 077; printf '%s' "$ADP_API_KEY" > .secrets/adp_api_key)
+   chmod 700 .secrets
+   printf '%s' "$ADP_API_KEY" > .secrets/adp_api_key
+   chmod 444 .secrets/adp_api_key
 
 Start the API, Prometheus and Grafana together:
 

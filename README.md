@@ -588,8 +588,11 @@ Compose profile. The default API-only deployment does not start either service.
 
    ```bash
    set -a && . ./.env && set +a
+   umask 077
    mkdir -p .secrets
-   (umask 077; printf '%s' "$ADP_API_KEY" > .secrets/adp_api_key)
+   chmod 700 .secrets
+   printf '%s' "$ADP_API_KEY" > .secrets/adp_api_key
+   chmod 444 .secrets/adp_api_key
    ```
 
 3. Start the monitoring profile:
