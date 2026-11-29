@@ -45,8 +45,10 @@ Grafana automatically provisions the Prometheus datasource and the
 * Managed worker running state
 
 Prometheus scrapes the API's protected ``/metrics`` endpoint every 15 seconds.
-It uses the same ``ADP_API_KEY`` configured for the API, sent as a Bearer
-token over the private Compose network. The API continues to accept the
+It uses the same ``ADP_API_KEY`` configured for the API, provided to Prometheus
+as a Compose-managed secret file and sent as a Bearer token over the private
+Compose network. The key is not embedded in the Prometheus configuration or
+passed as a Prometheus process argument. The API continues to accept the
 ``X-API-Key`` header for existing clients and also accepts
 ``Authorization: Bearer`` for standard Prometheus authentication.
 
