@@ -15,6 +15,7 @@ Features
 * **Normalised Results** - ``DocumentProcessor`` returns a stable result model with source metadata and page elements
 * **Optional Dependencies** - Install OCR, layout-aware PDF extraction, table extraction and AI integrations only when needed
 * **Structured Data Support** - Handle CSV, JSON, and other structured formats
+* **End-to-End Ingestion** - Orchestrate parsing, redaction, intelligence, chunking, embeddings and persistent indexing
 * **Extensible Design** - Easy to add custom loaders
 
 Supported File Types
@@ -228,6 +229,50 @@ protocol using ``DocumentProcessor(schema_extractor=...)``. They must return the
 ``StructuredExtraction`` model with evidence. No model runtime or provider credentials
 are required by the core package. Rule-based confidence values are heuristic signals,
 not calibrated probabilities.
+
+Production Document Ingestion
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``DocumentIngestionPipeline`` connects the existing parsing, normalization,
+privacy, intelligence, chunking and retrieval components into one repeatable
+workflow. Embedding and vector storage adapters are injected; without an
+embedder the pipeline still supports local processing and lexical search.
+
+.. code-block:: python
+
+   from automated_document_parser import (
+       DocumentIngestionPipeline,
+       IngestionConfig,
+       OpenAICompatibleEmbedder,
+       SQLiteVectorStore,
+   )
+
+   embedder = OpenAICompatibleEmbedder(model="text-embedding-3-small")
+   with SQLiteVectorStore("document-index.sqlite3") as store:
+       pipeline = DocumentIngestionPipeline(
+           config=IngestionConfig(
+               pdf_loader_method="pdfplumber-layout",
+               redact_pii=True,
+               max_chars=1200,
+               overlap=120,
+           ),
+           embedder=embedder,
+           vector_store=store,
+       )
+       result = pipeline.ingest("invoice.pdf")
+       print(result.ingestion_id, result.classification.label)
+       print(result.stage_durations_ms)
+       for hit in pipeline.search("invoice total", k=5):
+           print(hit.chunk.source, hit.chunk.page_numbers, hit.chunk.content)
+
+Batch ingestion is sequential and reports individual failures unless ``strict=True``.
+SQLite and the in-memory store replace existing chunks for a source, preventing stale
+chunks after a document is updated. Custom vector-store adapters can implement the same
+optional ``replace_source(chunks, vectors, source=...)`` method; otherwise the pipeline
+uses the adapter's ``add`` method. Redaction is opt-in; when enabled, downstream
+classification, extraction, embeddings and indexing receive only the redacted text.
+The pipeline records stage timings and a content fingerprint, but does not persist
+original document bytes or send content to a provider unless an injected provider is used.
 
 Document Transformation and Privacy
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
