@@ -2,7 +2,7 @@
 
 - **Priority:** P0
 - **Tracking key:** `ADP-02-API-SECURITY`
-- **Status:** Implementation complete locally; GitHub CI pending.
+- **Status:** Implementation and validation complete; ready for review.
 - **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
 
 ## Objective
@@ -31,7 +31,7 @@ Reduce abuse and unauthorized access risk for the HTTP API while preserving loca
 - [x] Full test suite and coverage review
 - [x] Ruff lint and format checks
 - [x] Documentation build with warnings treated as errors
-- [ ] Relevant CI/security/container checks (pending GitHub Actions)
+- [x] Relevant CI/security/container checks (GitHub Actions passed on implementation head)
 - [x] Review backward compatibility and update CHANGELOG/documentation as appropriate
 
 ## Implementation notes
