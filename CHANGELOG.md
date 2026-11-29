@@ -1,3 +1,9 @@
+## Unreleased
+
+### Added
+
+- Add an `adp` command-line interface for document inspection, persistent ingestion and search.
+
 # Changelog
 
 All notable changes to this project are documented here.

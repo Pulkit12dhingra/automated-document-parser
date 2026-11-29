@@ -32,6 +32,9 @@ dependencies = [
     "python-docx>=1.1,<2.0",
 ]
 
+[project.scripts]
+adp = "automated_document_parser.cli:main"
+
 [project.optional-dependencies]
 json = ["jq>=1.8"]
 community = ["langchain-community>=0.4.2,<1.0"]

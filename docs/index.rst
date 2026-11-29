@@ -274,6 +274,35 @@ classification, extraction, embeddings and indexing receive only the redacted te
 The pipeline records stage timings and a content fingerprint, but does not persist
 original document bytes or send content to a provider unless an injected provider is used.
 
+Command-Line Interface
+~~~~~~~~~~~~~~~~~~~~~~
+
+The package provides an ``adp`` executable and supports ``python -m automated_document_parser``. Commands emit JSON to standard output, errors to standard error, and use non-zero exit codes for failures.
+
+.. code-block:: bash
+
+   # Parse one document and print its structured representation
+   adp inspect invoice.pdf
+
+   # Ingest files into a persistent SQLite index
+   adp ingest ./documents/*.pdf --database ./.adp/index.sqlite3 --redact-pii
+
+   # Search the index in a later process
+   adp search "invoice payment terms" --database ./.adp/index.sqlite3
+
+The default ``hashing`` backend is local and dependency-free, but is a lexical
+feature-hashing baseline rather than a semantic embedding model. For semantic
+retrieval, install the ``openai`` extra and pass
+``--embedding-backend openai-compatible`` with ``OPENAI_API_KEY`` or an
+OpenAI-compatible ``--embedding-base-url``. Ingestion and search must use the
+same embedding backend, model and dimensions. SQLite is designed for local
+deployments and modest corpora; larger or distributed workloads should use a
+dedicated vector database adapter.
+
+Ingestion continues after individual file failures and reports them in its JSON
+result. Use ``--strict`` to stop at the first error. PII redaction is opt-in and
+only changes extracted text; it does not sanitize the original source file.
+
 Document Transformation and Privacy
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

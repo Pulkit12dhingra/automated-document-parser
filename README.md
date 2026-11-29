@@ -344,6 +344,25 @@ to an LLM, keep it separate from system/developer instructions, enforce tool
 permissions in application code, use least-privilege credentials, and require
 approval for consequential actions. See [the security policy](SECURITY.md).
 
+## Command-line interface
+
+The package installs an `adp` command and also supports `python -m automated_document_parser`. The CLI emits JSON to standard output, sends errors to standard error, and returns a non-zero exit code when a command fails.
+
+```bash
+# Parse one document and print its structured representation
+adp inspect invoice.pdf
+
+# Ingest one or more documents into a persistent local SQLite index
+adp ingest ./documents/*.pdf --database ./.adp/index.sqlite3 --redact-pii
+
+# Search the persistent index (use the same embedding configuration as ingestion)
+adp search "invoice payment terms" --database ./.adp/index.sqlite3
+```
+
+The default `hashing` embedding backend is local and dependency-free, but it is a lexical feature-hashing baseline, **not a semantic embedding model**. For semantic retrieval, install the `openai` extra and select `--embedding-backend openai-compatible`; configure `OPENAI_API_KEY` or provide `--embedding-base-url` for an OpenAI-compatible local service. Use the same backend, model and dimensions for ingestion and search. SQLite is intended for local deployments and modest collections; use a dedicated vector database adapter for larger or distributed workloads.
+
+`ingest` continues after per-file errors and reports them in JSON; pass `--strict` to stop at the first error. PII redaction is opt-in. As with the Python API, it redacts extracted text and does not sanitize the original PDF or other source artifact.
+
 ## Production document ingestion
 
 `DocumentIngestionPipeline` composes the existing modules into a repeatable ingestion workflow. It is provider-neutral: inject the embedding backend and vector store that match your deployment. Without an embedder, it still performs parsing, normalization, optional redaction, classification, entity extraction and chunking, and supports lexical BM25 search.
