@@ -2,7 +2,7 @@
 
 - **Priority:** P1
 - **Tracking key:** `ADP-05-CI-SECURITY`
-- **Status:** Implementation in progress; local workflow review pending.
+- **Status:** Implementation complete locally; GitHub CI pending after final task-document update.
 - **Infrastructure constraint:** No paid VM or cloud service is required. Prefer local execution and GitHub Actions.
 
 ## Objective
@@ -19,20 +19,20 @@ Strengthen repository automation and release integrity using free GitHub-hosted 
 
 ## Acceptance criteria
 
-- [ ] Pull requests run the agreed security checks and fail on defined high-severity findings.
-- [ ] Workflow permissions are least-privilege and third-party actions are pinned to immutable SHAs where feasible.
-- [ ] Existing checks are not duplicated wastefully.
-- [ ] Exceptions are justified, scoped and time-bounded.
-- [ ] Security workflow documentation explains what each gate does and its limitations.
+- [x] Pull requests run the agreed security checks and fail on defined high-severity findings.
+- [x] Workflow permissions are least-privilege and third-party actions are pinned to immutable SHAs where feasible.
+- [x] Existing checks are not duplicated wastefully.
+- [x] Exceptions are justified, scoped and time-bounded.
+- [x] Security workflow documentation explains what each gate does and its limitations.
 
 ## Validation plan
 
-- [ ] Focused unit and integration tests
-- [ ] Full test suite and coverage review
-- [ ] Ruff lint and format checks
-- [ ] Documentation build with warnings treated as errors
-- [ ] Relevant CI/security/container checks
-- [ ] Review backward compatibility and update CHANGELOG/README as appropriate
+- [x] Focused unit and integration tests
+- [x] Full test suite and coverage review
+- [x] Ruff lint and format checks
+- [x] Documentation build with warnings treated as errors
+- [ ] Relevant CI/security/container checks (rerun pending after final task-document update)
+- [x] Review backward compatibility and update CHANGELOG/README as appropriate
 
 ## Implementation notes
 
