@@ -1,11 +1,6 @@
-"""
-PyPDF loader implementation.
-
-Reference: https://docs.langchain.com/oss/python/integrations/document_loaders/pypdfloader
-"""
+"""Native PyPDF backend for page-preserving PDF text extraction."""
 
 import logging
-from typing import List
 
 from langchain_core.documents import Document
 
@@ -15,37 +10,47 @@ logger = logging.getLogger(__name__)
 
 
 class PyPDFLoaderImpl(BasePDFLoader):
-    """
-    PDF loader using PyPDF backend.
+    """Extract one LangChain document per PDF page using pypdf."""
 
-    Fast and simple PDF parsing suitable for most standard PDFs.
-    This is the default loader method.
-    """
-
-    def load(self) -> List[Document]:
-        """
-        Load PDF using PyPDF.
-
-        Returns:
-            List of LangChain Document objects
-        """
+    def load(self) -> list[Document]:
+        """Read the PDF and preserve page numbers and document metadata."""
         try:
-            from langchain_community.document_loaders import PyPDFLoader
-
-            loader = PyPDFLoader(str(self.file_path))
-            docs = loader.load()
-            logger.info(f"Loaded {len(docs)} pages with PyPDF")
-            return docs
-        except ImportError as e:
-            logger.error(f"PyPDF dependencies not installed: {e}")
+            from pypdf import PdfReader
+        except ImportError as exc:
             raise ImportError(
-                f"Required package not installed for pypdf. "
-                f"Install with: {self.get_install_command()}"
-            ) from e
-        except Exception as e:
-            logger.error(f"Error loading PDF with PyPDF: {e}")
-            raise RuntimeError(f"Failed to load PDF: {e}") from e
+                "PyPDF is required. Install with: pip install pypdf"
+            ) from exc
+
+        try:
+            reader = PdfReader(
+                str(self.file_path),
+                strict=self.kwargs.get("strict", False),
+                password=self.kwargs.get("password"),
+            )
+            total_pages = len(reader.pages)
+            pdf_metadata = {
+                str(key).lstrip("/"): str(value)
+                for key, value in (reader.metadata or {}).items()
+                if value is not None
+            }
+            documents = []
+            for page_number, page in enumerate(reader.pages):
+                documents.append(
+                    Document(
+                        page_content=page.extract_text() or "",
+                        metadata={
+                            "source": str(self.file_path),
+                            "page": page_number,
+                            "total_pages": total_pages,
+                            "pdf_metadata": pdf_metadata,
+                        },
+                    )
+                )
+            logger.info("Loaded %s pages with pypdf", len(documents))
+            return documents
+        except Exception as exc:
+            raise RuntimeError(f"Failed to load PDF {self.file_path}: {exc}") from exc
 
     def get_install_command(self) -> str:
-        """Get pip install command for PyPDF dependencies."""
-        return "pip install langchain-community pypdf"
+        """Return the installation command for the native PyPDF backend."""
+        return "pip install pypdf"

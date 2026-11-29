@@ -19,12 +19,10 @@ from .json_loader import JSONFileLoader
 from .text_loader import TextFileLoader
 
 __all__ = [
-    # Base class
     "BaseFileLoader",
-    # Individual loader implementations
-    "TextFileLoader",
     "CSVFileLoader",
-    "JSONFileLoader",
     "DOCXFileLoader",
     "HTMLFileLoader",
+    "JSONFileLoader",
+    "TextFileLoader",
 ]

@@ -3,16 +3,16 @@
 all: lint test
 
 lint:
-	uv run ruff check . --exclude "*.ipynb"
+	uv run --extra dev ruff check . --exclude "*.ipynb"
 
 test:
-	uv run pytest test/
+	uv run --extra dev python -m pytest test/
 
 requirements:
-	uv pip compile pyproject.toml --no-reuse-hashes --output-file=requirements.txt
+	uv pip compile pyproject.toml --extra dev --extra docs --extra json --no-reuse-hashes --output-file=requirements.txt
 
 format:
-	uv run ruff format .
+	uv run --extra dev ruff format .
 
 push: format requirements
 	@bash -c '{ \
@@ -23,7 +23,7 @@ push: format requirements
 	if [ -z "$$(echo $${msg} | tr -d "[:space:]")" ]; then \
 	  echo "Commit message cannot be blank or whitespace."; exit 1; \
 	fi; \
-	uv run pre-commit run --all-files || { \
+	uv run --extra dev python -m pre_commit run --all-files || { \
 	  echo "Pre-commit hooks failed. Files have been fixed. Please re-run make push."; \
 	  exit 1; \
 	}; \
@@ -35,16 +35,16 @@ push: format requirements
 build: format test
 	@echo "Building package..."
 	rm -rf dist/
-	uv run python -m build
+	uv run --extra dev python -m build
 	@echo "Checking package..."
-	uv run twine check dist/*
+	uv run --extra dev python -m twine check dist/*
 	@echo "Build complete! Distribution files in dist/"
 
 publish-test: build
 	@echo "Uploading to TestPyPI..."
 	uv run twine upload --repository testpypi dist/* --username __token__ --password "$${PYPI_API_TOKEN}"
 	@echo "Published to TestPyPI!"
-	@echo "Install with: pip install --index-url https://test.pypi.org/simple/ langchain-document-parser"
+	@echo "Install with: pip install --index-url https://test.pypi.org/simple/ automated-document-parser"
 
 publish-pypi: build
 	@echo "WARNING: Publishing to production PyPI!"
@@ -59,8 +59,8 @@ publish-pypi: build
 
 docs:
 	@echo "Building documentation..."
-	cd docs && $(MAKE) clean
-	cd docs && $(MAKE) html
+	rm -rf docs/_build
+	uv run --extra docs python -m sphinx -W -b html docs docs/_build/html
 	@cp docs/.nojekyll docs/_build/html/
 	@echo "Documentation built successfully!"
 	@echo "Open docs/_build/html/index.html in your browser"

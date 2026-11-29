@@ -4,7 +4,6 @@ Base file loader interface.
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import List
 
 from langchain_core.documents import Document
 
@@ -28,7 +27,7 @@ class BaseFileLoader(ABC):
         self.kwargs = kwargs
 
     @abstractmethod
-    def load(self) -> List[Document]:
+    def load(self) -> list[Document]:
         """
         Load documents from the file.
 
@@ -39,7 +38,6 @@ class BaseFileLoader(ABC):
             ImportError: If required dependencies are not installed
             RuntimeError: If loading fails
         """
-        pass
 
     @staticmethod
     @abstractmethod
@@ -50,4 +48,3 @@ class BaseFileLoader(ABC):
         Returns:
             Installation command string
         """
-        pass

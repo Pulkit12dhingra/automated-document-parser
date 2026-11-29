@@ -1,5 +1,6 @@
 """Test file loaders."""
 
+import sys
 import tempfile
 from pathlib import Path
 
@@ -96,7 +97,6 @@ class TestFileLoader:
         content = " ".join([doc.page_content for doc in documents])
         assert "Alice" in content or "name" in content
 
-    @pytest.mark.skip(reason="JSONLoader requires optional jq dependency")
     def test_load_json_file(self, temp_json_file):
         """Test loading JSON file."""
         loader = FileLoader(temp_json_file)
@@ -193,3 +193,80 @@ class TestFileLoaderWithPDFMethods:
             assert isinstance(documents, list)
         finally:
             Path(temp_path).unlink(missing_ok=True)
+
+    def test_file_loader_forwards_encoding(self, tmp_path):
+        """FileLoader forwards the configured encoding to text loaders."""
+        file_path = tmp_path / "latin1.txt"
+        file_path.write_bytes("café".encode("latin-1"))
+
+        documents = FileLoader(file_path, encoding="latin-1").load()
+
+        assert documents[0].page_content == "café"
+
+    def test_load_json_without_jq_dependency(self, tmp_path, monkeypatch):
+        """Basic JSON parsing does not require the optional jq package."""
+        file_path = tmp_path / "data.json"
+        file_path.write_text('{"message": "hello"}', encoding="utf-8")
+        monkeypatch.setitem(sys.modules, "jq", None)
+
+        documents = FileLoader(file_path).load()
+
+        assert len(documents) == 1
+        assert '"message": "hello"' in documents[0].page_content
+
+    def test_load_json_with_jq_schema(self, tmp_path):
+        """Custom jq expressions select individual values."""
+        pytest.importorskip("jq")
+        file_path = tmp_path / "data.json"
+        file_path.write_text('{"items": ["alpha", "beta"]}', encoding="utf-8")
+
+        documents = FileLoader(
+            file_path, jq_schema=".items[]", text_content=True
+        ).load()
+
+        assert [document.page_content for document in documents] == ["alpha", "beta"]
+
+    def test_load_html_file(self, tmp_path):
+        """HTML extraction uses the standard library and excludes scripts."""
+        file_path = tmp_path / "page.html"
+        file_path.write_text(
+            "<html><body><h1>Report</h1><p>Hello <b>world</b>.</p>"
+            "<script>secret()</script></body></html>",
+            encoding="utf-8",
+        )
+
+        documents = FileLoader(file_path).load()
+
+        assert len(documents) == 1
+        assert "Report" in documents[0].page_content
+        assert "Hello world." in documents[0].page_content
+        assert "secret" not in documents[0].page_content
+
+    def test_load_docx_file(self, tmp_path):
+        """DOCX extraction includes paragraphs and table content."""
+        from docx import Document as WordDocument
+
+        file_path = tmp_path / "report.docx"
+        word_document = WordDocument()
+        word_document.add_paragraph("Quarterly report")
+        table = word_document.add_table(rows=1, cols=2)
+        table.cell(0, 0).text = "Revenue"
+        table.cell(0, 1).text = "100"
+        word_document.save(file_path)
+
+        documents = FileLoader(file_path).load()
+
+        assert len(documents) == 1
+        assert "Quarterly report" in documents[0].page_content
+        assert "Revenue | 100" in documents[0].page_content
+
+    def test_custom_json_query_reports_missing_optional_dependency(
+        self, tmp_path, monkeypatch
+    ):
+        """Missing jq is reported as an actionable ImportError."""
+        file_path = tmp_path / "data.json"
+        file_path.write_text('{"items": [1, 2]}', encoding="utf-8")
+        monkeypatch.setitem(sys.modules, "jq", None)
+
+        with pytest.raises(ImportError, match=r"automated-document-parser\[json\]"):
+            FileLoader(file_path, jq_schema=".items[]").load()

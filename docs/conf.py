@@ -13,9 +13,11 @@ sys.path.insert(0, os.path.abspath("../src"))
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
 project = "Automated Document Parser"
-copyright = "2025, Pulkit Dhingra"
+copyright = "2026, Pulkit Dhingra"
 author = "Pulkit Dhingra"
-release = "0.1.4"
+from automated_document_parser import __version__
+
+release = __version__
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
@@ -58,7 +60,6 @@ exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
 html_theme = "sphinx_rtd_theme"  # Read the Docs theme
-html_static_path = ["_static"]
 
 # Theme options
 html_theme_options = {
@@ -67,8 +68,7 @@ html_theme_options = {
     "sticky_navigation": True,
     "includehidden": True,
     "titles_only": False,
-    "analytics_id": "G-WZB7HSD0PP",  # Replace with your Google Analytics 4 measurement ID
-    "analytics_anonymize_ip": False,
+    "analytics_id": os.getenv("GOOGLE_ANALYTICS_ID", "G-WZB7HSD0PP"),
 }
 
 # -- Options for autodoc -----------------------------------------------------
@@ -83,5 +83,4 @@ autodoc_default_options = {
 # -- Intersphinx configuration -----------------------------------------------
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3", None),
-    "langchain": ("https://api.python.langchain.com/en/latest/", None),
 }

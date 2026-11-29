@@ -5,7 +5,6 @@ Reference: https://docs.langchain.com/oss/python/integrations/document_loaders/a
 """
 
 import logging
-from typing import List
 
 from langchain_core.documents import Document
 
@@ -24,7 +23,7 @@ class AmazonTextractPDFLoader(BasePDFLoader):
     Requires AWS credentials to be configured.
     """
 
-    def load(self) -> List[Document]:
+    def load(self) -> list[Document]:
         """
         Load PDF using Amazon Textract.
 
