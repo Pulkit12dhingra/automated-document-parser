@@ -28,7 +28,7 @@ classifiers = [
 ]
 dependencies = [
     "langchain-core>=1.3.3,<2.0",
-    "pypdf>=6.21.4,<7.0",
+    "pypdf>=7.2.0,<8.0",
     "python-docx>=1.1,<2.0",
 ]
 
@@ -40,24 +40,24 @@ pdf-layout = ["pdfplumber>=0.11,<1.0"]
 ocr = ["pdfplumber>=0.11,<1.0", "pytesseract>=0.3.13,<1.0", "Pillow>=10.1", "pypdfium2>=4.30"]
 pdf-images = ["pdfplumber>=0.11,<1.0", "Pillow>=10.1", "pypdfium2>=4.30"]
 pdfium = ["langchain-community>=0.4.2,<1.0", "pypdfium2>=4.30"]
-pymupdf = ["langchain-community>=0.4.2,<1.0", "pymupdf>=1.24"]
+pymupdf = ["langchain-community>=0.4.2,<1.0", "pymupdf>=1.24,<2.2"]
 pymupdf4llm = ["langchain-pymupdf4llm"]
 pdf-unstructured = ["langchain-unstructured>=1.0.1,<2.0"]
 textract = [
     "langchain-community>=0.4.2,<1.0",
-    "boto3>=1.35",
-    "amazon-textract-caller>=0.2.0",
+    "boto3>=1.44.12",
+    "amazon-textract-caller>=0.2.4",
 ]
 mathpix = ["langchain-community>=0.4.2,<1.0", "requests>=2.34.2"]
 opendataloader = ["langchain-opendataloader-pdf"]
 ai = [
-    "langchain>=0.3,<2.0",
-    "langchain-huggingface>=0.1",
-    "sentence-transformers>=3.0",
-    "transformers>=4.45",
+    "langchain>=1.5.2,<2.0",
+    "langchain-huggingface>=1.3.0",
+    "sentence-transformers>=6.3.0",
+    "transformers>=5.24.1",
 ]
-vector = ["faiss-cpu>=1.8"]
-openai = ["openai>=1.0,<3.0"]
+vector = ["faiss-cpu>=1.16.0"]
+openai = ["openai>=3.60.0,<4.0"]
 docs = ["sphinx>=8.2", "sphinx-rtd-theme>=3.0"]
 dev = [
     "ruff>=0.14.4,<0.18",
@@ -77,19 +77,19 @@ all = [
     "pytesseract>=0.3.13,<1.0",
     "Pillow>=10.1",
     "pypdfium2>=4.30",
-    "pymupdf>=1.24",
+    "pymupdf>=1.24,<2.2",
     "langchain-pymupdf4llm",
     "langchain-unstructured>=1.0.1,<2.0",
-    "boto3>=1.35",
-    "amazon-textract-caller>=0.2.0",
+    "boto3>=1.44.12",
+    "amazon-textract-caller>=0.2.4",
     "requests>=2.34.2",
     "langchain-opendataloader-pdf",
-    "langchain>=0.3,<2.0",
-    "langchain-huggingface>=0.1",
-    "sentence-transformers>=3.0",
-    "transformers>=4.45",
-    "faiss-cpu>=1.8",
-    "openai>=1.0,<3.0",
+    "langchain>=1.5.2,<2.0",
+    "langchain-huggingface>=1.3.0",
+    "sentence-transformers>=6.3.0",
+    "transformers>=5.24.1",
+    "faiss-cpu>=1.16.0",
+    "openai>=3.60.0,<4.0",
     "sphinx>=8.2",
     "sphinx-rtd-theme>=3.0",
 ]
