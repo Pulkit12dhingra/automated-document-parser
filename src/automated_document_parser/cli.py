@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from .ingestion import DocumentIngestionPipeline, IngestionConfig
+from .jobs import SQLiteJobStore
 from .models import ParsedDocument
 from .processor import DocumentProcessor
 from .retrieval import HashingEmbedder, OpenAICompatibleEmbedder, SQLiteVectorStore
@@ -84,7 +85,13 @@ def _add_pipeline_options(parser: argparse.ArgumentParser) -> None:
 
 def _build_embedder(args: argparse.Namespace):
     if args.embedding_backend == "hashing":
-        return HashingEmbedder(dimensions=args.embedding_dimensions or 384)
+        return HashingEmbedder(
+            dimensions=(
+                args.embedding_dimensions
+                if args.embedding_dimensions is not None
+                else 384
+            )
+        )
     api_key = os.environ.get(args.embedding_api_key_env)
     if not api_key and not args.embedding_base_url:
         raise ValueError(
@@ -93,7 +100,7 @@ def _build_embedder(args: argparse.Namespace):
         )
     return OpenAICompatibleEmbedder(
         model=args.embedding_model,
-        api_key=api_key,
+        api_key=api_key or ("not-needed" if args.embedding_base_url else None),
         base_url=args.embedding_base_url,
         dimensions=args.embedding_dimensions,
     )
@@ -190,6 +197,52 @@ def _inspect(args: argparse.Namespace) -> int:
     return 0
 
 
+def _serve(args: argparse.Namespace) -> int:
+    try:
+        import uvicorn
+    except ImportError as exc:
+        raise ImportError(
+            "The API server requires the optional 'api' dependencies. Install "
+            "them with `pip install automated-document-parser[api]`."
+        ) from exc
+
+    from .api import create_app
+
+    api_key = os.environ.get(args.api_key_env)
+    if args.host not in {"127.0.0.1", "localhost", "::1"} and not api_key:
+        raise ValueError(
+            f"Set {args.api_key_env} before binding to {args.host}; "
+            "network-accessible API deployments require an API key"
+        )
+    database = Path(args.database).expanduser()
+    jobs_database = Path(args.jobs_database).expanduser()
+    database.parent.mkdir(parents=True, exist_ok=True)
+    jobs_database.parent.mkdir(parents=True, exist_ok=True)
+    config = _build_config(args)
+    embedder = _build_embedder(args)
+    with (
+        SQLiteVectorStore(database) as vector_store,
+        SQLiteJobStore(jobs_database) as job_store,
+    ):
+        pipeline = DocumentIngestionPipeline(
+            config=config, embedder=embedder, vector_store=vector_store
+        )
+        app = create_app(
+            pipeline=pipeline,
+            job_store=job_store,
+            allowed_roots=args.allowed_root,
+            api_key=api_key,
+            max_file_size_bytes=args.max_file_size_mb * 1024 * 1024,
+        )
+        uvicorn.run(
+            app,
+            host=args.host,
+            port=args.port,
+            log_level=args.log_level,
+        )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser (exposed for help and contract tests)."""
     parser = argparse.ArgumentParser(
@@ -233,6 +286,28 @@ def build_parser() -> argparse.ArgumentParser:
     search_parser.add_argument("--embedding-api-key-env", default="OPENAI_API_KEY")
     search_parser.add_argument("--embedding-dimensions", type=int, default=None)
     search_parser.set_defaults(handler=_search)
+
+    serve_parser = subparsers.add_parser(
+        "serve", help="Run the optional HTTP API and background ingestion worker"
+    )
+    _add_pipeline_options(serve_parser)
+    serve_parser.add_argument("--jobs-database", default=".adp/jobs.sqlite3")
+    serve_parser.add_argument(
+        "--allowed-root",
+        action="append",
+        required=True,
+        help="Directory from which the API may ingest files; repeat to allow multiple roots",
+    )
+    serve_parser.add_argument("--host", default="127.0.0.1")
+    serve_parser.add_argument("--port", type=int, default=8000)
+    serve_parser.add_argument("--api-key-env", default="ADP_API_KEY")
+    serve_parser.add_argument("--max-file-size-mb", type=int, default=100)
+    serve_parser.add_argument(
+        "--log-level",
+        choices=("critical", "error", "warning", "info", "debug"),
+        default="info",
+    )
+    serve_parser.set_defaults(handler=_serve)
     return parser
 
 
@@ -243,6 +318,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if getattr(args, "limit", 1) < 1:
             parser.error("--limit must be at least 1")
+        if getattr(args, "port", 1) < 1 or getattr(args, "port", 1) > 65535:
+            parser.error("--port must be between 1 and 65535")
+        if getattr(args, "max_file_size_mb", 1) < 1:
+            parser.error("--max-file-size-mb must be at least 1")
         return args.handler(args)
     except KeyboardInterrupt:
         print("Interrupted.", file=sys.stderr)

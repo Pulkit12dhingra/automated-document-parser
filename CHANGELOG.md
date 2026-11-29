@@ -3,6 +3,8 @@
 ### Added
 
 - Add an `adp` command-line interface for document inspection, persistent ingestion and search.
+- Add an optional FastAPI service with path-restricted ingestion, authenticated endpoints, search and health reporting.
+- Add a durable SQLite job queue with worker recovery, bounded retries, cancellation, manual retry, pause/resume controls and operational counts.
 
 # Changelog
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from automated_document_parser.cli import build_parser, main
+from automated_document_parser.cli import _build_embedder, build_parser, main
 
 
 def test_cli_exposes_expected_commands():
@@ -87,3 +87,43 @@ def test_openai_compatible_cli_requires_credentials_or_base_url(tmp_path, capsys
         == 1
     )
     assert "Set ADP_TEST_MISSING_KEY" in capsys.readouterr().err
+
+
+def test_serve_requires_api_key_when_binding_to_network(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("ADP_TEST_API_KEY", raising=False)
+    root = tmp_path / "documents"
+    root.mkdir()
+
+    assert (
+        main(
+            [
+                "serve",
+                "--host",
+                "0.0.0.0",
+                "--allowed-root",
+                str(root),
+                "--api-key-env",
+                "ADP_TEST_API_KEY",
+            ]
+        )
+        == 1
+    )
+    assert (
+        "network-accessible API deployments require an API key"
+        in capsys.readouterr().err
+    )
+
+
+def test_openai_compatible_local_endpoint_uses_placeholder_key():
+    args = build_parser().parse_args(
+        [
+            "ingest",
+            "document.txt",
+            "--embedding-backend",
+            "openai-compatible",
+            "--embedding-base-url",
+            "http://localhost:11434/v1",
+        ]
+    )
+    embedder = _build_embedder(args)
+    assert embedder.client.api_key == "not-needed"

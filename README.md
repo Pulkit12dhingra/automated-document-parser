@@ -363,6 +363,47 @@ The default `hashing` embedding backend is local and dependency-free, but it is 
 
 `ingest` continues after per-file errors and reports them in JSON; pass `--strict` to stop at the first error. PII redaction is opt-in. As with the Python API, it redacts extracted text and does not sanitize the original PDF or other source artifact.
 
+## HTTP API and background ingestion jobs
+
+Install the optional API dependencies:
+
+```bash
+pip install "automated-document-parser[api]"
+```
+
+Start the local API and its background worker. The service only accepts files under explicitly configured server-side directories; it does not accept arbitrary filesystem paths or upload bodies.
+
+```bash
+adp serve \
+  --allowed-root ./documents \
+  --database ./.adp/index.sqlite3 \
+  --jobs-database ./.adp/jobs.sqlite3
+```
+
+The server binds to `127.0.0.1:8000` by default. To expose it on another interface, set an API key and use a TLS-terminating reverse proxy:
+
+```bash
+export ADP_API_KEY="replace-with-a-long-random-secret"
+adp serve --host 0.0.0.0 --allowed-root ./documents
+```
+
+When configured, all routes except `/healthz` require the `X-API-Key` header. `/healthz` reports worker liveness and queue counts. The API provides:
+
+| Method and route | Purpose |
+|---|---|
+| `POST /v1/jobs` | Queue a document path for ingestion; returns `202 Accepted` and a job ID |
+| `GET /v1/jobs/{job_id}` | Read job state, attempts, errors or the compact ingestion result |
+| `GET /v1/jobs?status=queued` | List recent jobs, optionally filtered by status |
+| `DELETE /v1/jobs/{job_id}` | Cancel a queued job (running jobs finish normally) |
+| `POST /v1/jobs/{job_id}/retry` | Manually retry a terminal failed job |
+| `POST /v1/worker/pause` / `resume` | Pause new claims or resume the worker |
+| `GET /v1/search?q=invoice&limit=5` | Search the persistent index and return chunk provenance |
+| `GET /healthz` | Liveness, worker state and queued/running/succeeded/failed counts |
+
+Job states are `queued`, `running`, `succeeded`, `failed` and `cancelled`. Queued jobs can be cancelled; failed jobs can be manually retried; worker pause/resume controls stop new claims without interrupting an active document. The SQLite queue survives restarts, requeues jobs left running by an interrupted worker, and retries failures up to three attempts with bounded exponential backoff. The default worker processes one job at a time. Keep one worker process per jobs database; SQLite is intended for local or modest single-host deployments, not as a distributed queue.
+
+The API resolves submitted paths and enforces the configured allowed roots, regular-file checks and a default 100 MiB file limit. Tune the limit with `--max-file-size-mb`. Use filesystem permissions and OS-level isolation as additional controls. The API does not upload or copy documents. Search must use the same embedding backend, model and dimensions used during ingestion. Configure the same `--embedding-*` options for `serve` as used by the CLI when sharing an index.
+
 ## Production document ingestion
 
 `DocumentIngestionPipeline` composes the existing modules into a repeatable ingestion workflow. It is provider-neutral: inject the embedding backend and vector store that match your deployment. Without an embedder, it still performs parsing, normalization, optional redaction, classification, entity extraction and chunking, and supports lexical BM25 search.
