@@ -96,6 +96,10 @@ pip install "automated-document-parser[docs]"          # Build the documentation
 pip install "automated-document-parser[dev]"            # Development and testing
 ```
 
+The local `pymupdf` and `pdfium` backends use their native libraries directly and do
+not require `langchain-community`. The community extra remains optional for specialized
+integrations that still use community loaders, including Textract and Mathpix.
+
 The package supports Python 3.11 and newer. Install only the extras required by your
 workload; custom JSON jq expressions and advanced PDF backends require their corresponding extras.
 HTML, text, CSV and standard JSON parsing use built-in Python functionality.

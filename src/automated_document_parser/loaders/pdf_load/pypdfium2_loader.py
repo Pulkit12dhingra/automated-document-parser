@@ -1,8 +1,4 @@
-"""
-PyPDFium2 loader implementation.
-
-Reference: https://python.langchain.com/docs/integrations/document_loaders/pypdfium2/
-"""
+"""Native pypdfium2 backend for page-preserving PDF text extraction."""
 
 import logging
 
@@ -14,46 +10,65 @@ logger = logging.getLogger(__name__)
 
 
 class PyPDFium2Loader(BasePDFLoader):
-    """
-    PDF loader using pypdfium2 backend.
+    """Extract one LangChain document per page using pypdfium2 directly.
 
-    Fast and accurate PDF parsing using Google's PDFium library.
-    No API key required - works locally.
+    This loader intentionally uses pypdfium2 rather than depending on
+    ``langchain-community`` for a local PDF parsing backend.
     """
 
     def load(self) -> list[Document]:
-        """
-        Load PDF using pypdfium2.
-
-        Returns:
-            List of LangChain Document objects
-
-        Raises:
-            ImportError: If langchain-community or pypdfium2 is not installed
-        """
+        """Extract page text and document metadata from a local PDF file."""
         try:
-            from langchain_community.document_loaders import (
-                PyPDFium2Loader as LCPyPDFium2Loader,
-            )
-
-            loader = LCPyPDFium2Loader(str(self.file_path))
-            return loader.load()
-
-        except ImportError as e:
-            logger.error(f"Failed to import PyPDFium2Loader: {e}")
+            import pypdfium2 as pdfium
+        except ImportError as exc:
             raise ImportError(
-                f"langchain-community and pypdfium2 are required for PyPDFium2 loader. {self.get_install_command()}"
+                "pypdfium2 is required. Install with: "
+                "pip install 'automated-document-parser[pdfium]'"
+            ) from exc
+
+        pdf = None
+        documents: list[Document] = []
+        try:
+            pdf = pdfium.PdfDocument(
+                str(self.file_path), password=self.kwargs.get("password")
             )
-        except Exception as e:
-            logger.error(f"Error loading PDF with PyPDFium2: {e}")
-            raise
+            pdf_metadata = pdf.get_metadata_dict(skip_empty=True) or {}
+            total_pages = len(pdf)
+            for page_number in range(total_pages):
+                page = pdf[page_number]
+                text_page = None
+                try:
+                    text_page = page.get_textpage()
+                    page_text = text_page.get_text_range() or ""
+                    documents.append(
+                        Document(
+                            page_content=page_text,
+                            metadata={
+                                "source": str(self.file_path),
+                                "page": page_number,
+                                "page_number": page_number,
+                                "total_pages": total_pages,
+                                "pdf_metadata": dict(pdf_metadata),
+                                "page_width": float(page.get_size()[0]),
+                                "page_height": float(page.get_size()[1]),
+                                "extraction_method": "pypdfium2",
+                            },
+                        )
+                    )
+                finally:
+                    if text_page is not None:
+                        text_page.close()
+                    page.close()
+            logger.info("Loaded %s pages with pypdfium2", len(documents))
+            return documents
+        except Exception as exc:
+            logger.exception("Error loading PDF with pypdfium2")
+            raise RuntimeError(f"Failed to load PDF with pypdfium2: {exc}") from exc
+        finally:
+            if pdf is not None:
+                pdf.close()
 
     @staticmethod
     def get_install_command() -> str:
-        """
-        Return the command to install required dependencies.
-
-        Returns:
-            Installation command string
-        """
-        return "pip install langchain-community pypdfium2"
+        """Return the installation command for the native PDFium backend."""
+        return "pip install 'automated-document-parser[pdfium]'"

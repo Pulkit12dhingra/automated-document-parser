@@ -476,6 +476,12 @@ source artifact and its metadata, then inspect the rendered result.
 Advanced PDF Loading
 ~~~~~~~~~~~~~~~~~~~~
 
+The local ``pymupdf`` and ``pypdfium2`` backends use their native libraries and
+return ``langchain_core`` documents directly; neither requires
+``langchain-community``. Install them independently with the ``pymupdf`` or
+``pdfium`` extra. The ``community`` extra remains optional for specialized
+integrations that still use community loaders, such as Textract and Mathpix.
+
 For more control, use PDFLoader directly:
 
 .. code-block:: python
