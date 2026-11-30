@@ -236,8 +236,9 @@ def create_app(
             normalized_root = os.path.normcase(os.path.normpath(str(root)))
             normalized_candidate = os.path.normcase(candidate_text)
             root_prefix = os.path.join(normalized_root, "")
-            if normalized_candidate == normalized_root or normalized_candidate.startswith(
-                root_prefix
+            if (
+                normalized_candidate == normalized_root
+                or normalized_candidate.startswith(root_prefix)
             ):
                 candidate = Path(candidate_text)
                 break
