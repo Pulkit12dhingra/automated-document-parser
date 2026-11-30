@@ -229,6 +229,9 @@ def create_app(
         source: str = Field(min_length=1, max_length=4096)
 
     def validate_source(source: str) -> Path:
+        if not source.strip():
+            raise HTTPException(status_code=422, detail="Source file does not exist")
+
         def is_within_allowed_root(path: str, root: Path) -> bool:
             normalized_root = os.path.normcase(os.path.normpath(str(root)))
             normalized_path = os.path.normcase(os.path.normpath(path))
