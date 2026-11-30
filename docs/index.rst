@@ -507,3 +507,9 @@ Indices and tables
 * :ref:`genindex`
 * :ref:`modindex`
 * :ref:`search`
+
+
+Performance benchmarks
+----------------------
+
+See :doc:`benchmarks` for reproducible retrieval, ingestion and queue benchmarks.
