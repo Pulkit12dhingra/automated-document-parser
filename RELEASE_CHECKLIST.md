@@ -7,7 +7,7 @@ This repository is not automatically released by normal merges. A release is a d
 - [ ] Confirm all intended feature PRs are merged into `master`.
 - [ ] Confirm the working tree is clean and the candidate commit is on `master`.
 - [ ] Review public API changes and compatibility notes; preserve deprecated compatibility APIs where promised.
-- [ ] Confirm supported Python versions (currently 3.11–3.14) pass CI.
+- [x] Confirm supported Python versions (currently 3.11–3.14) pass CI.
 - [ ] Confirm all optional integrations are tested or their system/service prerequisites and limitations are documented. The Unstructured adapter uses the API client extra; do not re-enable the legacy local extra without a fresh vulnerability and resource-isolation review.
 - [ ] Review `SECURITY.md`, privacy/redaction limitations, supported file types, and known extraction limitations.
 
@@ -24,7 +24,7 @@ This repository is not automatically released by normal merges. A release is a d
 Run the same core checks used by CI:
 
 ```bash
-uv sync --extra dev --extra docs --extra json --extra pdf-layout --extra ocr --extra pdf-images --extra pdf-unstructured --extra openai
+uv sync --extra dev --extra docs --extra json --extra pdf-layout --extra ocr --extra pdf-images --extra pdf-unstructured --extra openai --extra api
 uv run --no-sync ruff check . --exclude '*.ipynb'
 uv run --no-sync ruff format --check
 uv run --no-sync python -m pytest --cov --cov-branch --cov-fail-under=85
@@ -33,11 +33,13 @@ uv run --no-sync python -m build
 uv run --no-sync python -m twine check dist/*
 ```
 
-- [ ] Run the scheduled dependency audit and confirm no unreviewed advisories remain across all extras.
+The 0.2.0 release candidate completed these checks locally on 2026-11-30: Ruff, 357 tests (2 optional-integration skips), 93.78% branch coverage, Sphinx with warnings as errors, wheel/sdist build, Twine validation, and clean-wheel import smoke test.
+
+- [x] Run the all-extras dependency audit and confirm no unreviewed advisories remain across all extras (run 46335646948, all four Python versions passed).
 - [ ] Review any ignored/advisory exceptions with an owner, rationale, scope, and expiry date; do not blanket-ignore vulnerabilities.
-- [ ] Download and retain the CycloneDX SBOM artifacts from the all-extras audit matrix for the supported Python versions.
+- [x] Download and retain the CycloneDX SBOM artifacts from the all-extras audit matrix for the supported Python versions (`/tmp/adp-release-sbom`, Python 3.11–3.14).
 - [ ] Generate and retain an SBOM for the exact release artifacts if required by the distribution environment.
-- [ ] Smoke-test installation from the built wheel in a clean environment.
+- [x] Smoke-test installation from the built wheel in a clean environment (Python 3.12).
 - [ ] Review licenses and notices for optional backends and transitive dependencies.
 
 ## 4. Publish configuration

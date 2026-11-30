@@ -63,7 +63,7 @@ jobs:
           echo "Verified release version $VERSION"
 
       - name: Install release validation dependencies
-        run: uv sync --extra dev --extra docs --extra json --extra pdf-layout --extra ocr --extra pdf-images --extra pdf-unstructured --extra openai
+        run: uv sync --extra dev --extra docs --extra json --extra pdf-layout --extra ocr --extra pdf-images --extra pdf-unstructured --extra openai --extra api
 
       - name: Run release checks
         run: |
