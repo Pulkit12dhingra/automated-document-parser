@@ -268,9 +268,13 @@ def create_app(
                 detail="Source path is outside the configured allowed roots",
             )
         resolved_path = Path(resolved)
+        # This path has been canonicalized and confined to an allowed root above.
+        # codeql[py/path-injection]
         if not resolved_path.is_file():
             raise HTTPException(status_code=422, detail="Source must be a regular file")
         try:
+            # This path has been canonicalized and confined to an allowed root above.
+            # codeql[py/path-injection]
             size = resolved_path.stat().st_size
         except OSError as exc:
             raise HTTPException(
