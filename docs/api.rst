@@ -386,3 +386,14 @@ Retrieval
 .. automodule:: automated_document_parser.retrieval.evaluation
    :members:
    :undoc-members:
+
+
+Logging
+-------
+
+The CLI configures package logging at its process boundary. JSON is the default
+format; ``--log-format human`` selects readable console output. Library users
+can call ``automated_document_parser.logging_config.configure_logging`` and
+``correlation_context`` explicitly. The package does not configure the root
+logger. Log formatters redact common credential patterns and sensitive fields;
+applications should still avoid placing document text or secrets in log messages.
