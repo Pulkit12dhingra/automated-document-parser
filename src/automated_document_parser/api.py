@@ -231,7 +231,7 @@ def create_app(
     def validate_source(source: str) -> Path:
         # Canonicalize user input before checking containment; realpath also
         # resolves symlinks so an allowed-root check cannot be bypassed by one.
-        candidate = os.path.expanduser(source)
+        candidate = os.path.normpath(os.path.expanduser(source))
         try:
             resolved = os.path.realpath(candidate, strict=True)
         except (OSError, RuntimeError) as exc:
@@ -240,10 +240,12 @@ def create_app(
             ) from exc
 
         def is_within_allowed_root(root: Path) -> bool:
-            try:
-                return os.path.commonpath((resolved, str(root))) == str(root)
-            except ValueError:
-                return False
+            normalized_root = os.path.normcase(str(root))
+            normalized_source = os.path.normcase(resolved)
+            root_prefix = os.path.join(normalized_root, "")
+            return normalized_source == normalized_root or normalized_source.startswith(
+                root_prefix
+            )
 
         if not any(is_within_allowed_root(root) for root in roots):
             raise HTTPException(
