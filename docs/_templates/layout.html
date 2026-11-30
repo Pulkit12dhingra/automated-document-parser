@@ -1,0 +1,6 @@
+{% extends "!layout.html" %}
+
+{% block extrahead %}
+{{ super() }}
+<script>window.ADP_GOOGLE_ANALYTICS_ID = {{ google_analytics_id_json }};</script>
+{% endblock %}
