@@ -248,16 +248,20 @@ def create_app(
                 detail="Source path is outside the configured allowed roots",
             )
 
-        try:
-            resolved = candidate.resolve(strict=True)
-        except (OSError, RuntimeError) as exc:
-            raise HTTPException(
-                status_code=422, detail="Source file does not exist"
-            ) from exc
-
         for root in roots:
             try:
-                # relative_to raises when the canonical path escapes this root.
+                # Check lexical containment before touching the filesystem.
+                candidate.relative_to(root)
+            except ValueError:
+                continue
+            try:
+                resolved = candidate.resolve(strict=True)
+            except (OSError, RuntimeError) as exc:
+                raise HTTPException(
+                    status_code=422, detail="Source file does not exist"
+                ) from exc
+            try:
+                # Check canonical containment again to reject symlink escapes.
                 resolved.relative_to(root)
             except ValueError:
                 continue
