@@ -378,7 +378,7 @@ Use ``--max-job-attempts``, ``--retry-base-delay``, ``--retry-max-delay`` and
 ``--retry-jitter-fraction`` to tune the worker policy. The optional
 ``Idempotency-Key`` request header is persisted in SQLite; repeated submissions
 with the same key and source return the original job, while reusing a key for a
- different source returns HTTP 409.
+different source returns HTTP 409.
 
 The API exposes these endpoints:
 
@@ -532,3 +532,12 @@ Performance benchmarks
 ----------------------
 
 See :doc:`benchmarks` for reproducible retrieval, ingestion and queue benchmarks.
+
+
+Documentation analytics and privacy
+------------------------------------
+
+The static documentation site can optionally use GA4. Tracking is disabled in
+local/PR builds unless a measurement ID is explicitly configured, and the site
+asks visitors for consent before loading the Google tag. The parser runtime does
+not use Google Analytics. See the repository ``docs/README.md`` for configuration and privacy details.
