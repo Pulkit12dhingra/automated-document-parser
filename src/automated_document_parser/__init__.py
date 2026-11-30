@@ -1,6 +1,7 @@
 """Automated Document Parser - Intelligent document loading for LangChain."""
 
 from .api import create_app
+from .client import ADPClient, ADPClientError
 from .core import DocumentParser
 from .ingestion import (
     BatchIngestionResult,
@@ -65,6 +66,8 @@ from .transformation import (
 
 __version__ = "0.2.0"
 __all__ = [
+    "ADPClient",
+    "ADPClientError",
     "BM25Index",
     "BatchIngestionResult",
     "ClassificationCandidate",

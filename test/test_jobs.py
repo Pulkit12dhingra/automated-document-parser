@@ -117,7 +117,7 @@ def test_worker_ingests_queued_file_and_updates_job(tmp_path):
         assert worker.health()["last_completed_at"] is not None
 
 
-def test_worker_retries_failed_ingestion_and_records_terminal_error(tmp_path):
+def test_worker_does_not_retry_permanent_missing_file_errors(tmp_path):
     missing = tmp_path / "missing.txt"
     with SQLiteJobStore(tmp_path / "jobs.sqlite3") as jobs:
         job = jobs.enqueue(missing)
@@ -125,7 +125,7 @@ def test_worker_retries_failed_ingestion_and_records_terminal_error(tmp_path):
             jobs,
             DocumentIngestionPipeline(),
             poll_interval=0.01,
-            max_attempts=2,
+            max_attempts=3,
             retry_base_delay=0,
             retry_max_delay=0,
         )
@@ -137,7 +137,7 @@ def test_worker_retries_failed_ingestion_and_records_terminal_error(tmp_path):
             current = jobs.get(job.id)
         assert worker.stop(timeout=1)
         assert current.status == "failed"
-        assert current.attempts == 2
+        assert current.attempts == 1
         assert current.error_type == "FileNotFoundError"
         assert "missing.txt" in current.error_message
         assert worker.health()["last_error"].startswith("FileNotFoundError")
@@ -269,3 +269,123 @@ def test_paused_worker_does_not_claim_until_resumed(tmp_path):
             current = jobs.get(job.id)
         assert worker.stop(timeout=1)
         assert current.status == "succeeded"
+
+
+def test_idempotency_key_returns_existing_job_and_rejects_source_reuse(tmp_path):
+    database = tmp_path / "jobs.sqlite3"
+    with SQLiteJobStore(database) as store:
+        first, created = store.enqueue_with_status(
+            "/docs/invoice.txt", idempotency_key="request-123"
+        )
+        replay, replay_created = store.enqueue_with_status(
+            "/docs/invoice.txt", idempotency_key="request-123"
+        )
+        assert created is True
+        assert replay_created is False
+        assert replay.id == first.id
+        assert replay.idempotency_key == "request-123"
+        with pytest.raises(ValueError, match="different source"):
+            store.enqueue("/docs/other.txt", idempotency_key="request-123")
+        with pytest.raises(ValueError, match="safe ASCII"):
+            store.enqueue("/docs/file.txt", idempotency_key="bad key with spaces")
+        assert store.counts()["queued"] == 1
+    with SQLiteJobStore(database) as reopened:
+        assert reopened.get_by_idempotency_key("request-123").id == first.id
+
+
+def test_worker_backoff_uses_bounded_jitter_and_permanent_errors_are_not_retryable(
+    tmp_path,
+):
+    with SQLiteJobStore(tmp_path / "jobs.sqlite3") as store:
+        worker = IngestionWorker(
+            store,
+            DocumentIngestionPipeline(),
+            retry_base_delay=2,
+            retry_max_delay=10,
+            retry_jitter_fraction=0.25,
+            random_uniform=lambda low, high: high,
+        )
+        assert worker._retry_delay(1) == 2.5
+        assert worker._retry_delay(3) == 10
+        assert worker._is_retryable(TimeoutError("temporary"))
+        assert not worker._is_retryable(FileNotFoundError("missing"))
+        assert not worker._is_retryable(ValueError("invalid"))
+        with pytest.raises(ValueError, match="retry_jitter_fraction"):
+            IngestionWorker(
+                store, DocumentIngestionPipeline(), retry_jitter_fraction=1.1
+            )
+
+
+def test_current_schema_database_migrates_additive_idempotency_column(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "pre-idempotency.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.execute(
+        """CREATE TABLE ingestion_jobs (
+            id TEXT PRIMARY KEY,
+            source TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')),
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+            started_at TEXT, completed_at TEXT, available_at TEXT NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0, error_type TEXT,
+            error_message TEXT, result_json TEXT
+        )"""
+    )
+    connection.execute(
+        """INSERT INTO ingestion_jobs
+           (id, source, status, created_at, updated_at, available_at)
+           VALUES ('existing', '/docs/existing.txt', 'queued', '2026-01-01', '2026-01-01', '2026-01-01')"""
+    )
+    connection.commit()
+    connection.close()
+
+    with SQLiteJobStore(database) as store:
+        existing = store.get("existing")
+        assert existing.idempotency_key is None
+        created = store.enqueue("/docs/new.txt", idempotency_key="new-key")
+        assert created.idempotency_key == "new-key"
+
+
+def test_worker_retries_transient_timeout_and_then_succeeds(tmp_path):
+    source = tmp_path / "transient.txt"
+    source.write_text("Invoice Number: INV-TRANSIENT\nTotal: 42 USD", encoding="utf-8")
+    with (
+        SQLiteJobStore(tmp_path / "jobs.sqlite3") as jobs,
+        SQLiteVectorStore(tmp_path / "vectors.sqlite3") as vectors,
+    ):
+        pipeline = DocumentIngestionPipeline(
+            embedder=HashingEmbedder(), vector_store=vectors
+        )
+        original_ingest = pipeline.ingest
+        calls = [0]
+
+        def fail_once(path, **kwargs):
+            calls[0] += 1
+            if calls[0] == 1:
+                raise TimeoutError("temporary backend timeout")
+            return original_ingest(path, **kwargs)
+
+        pipeline.ingest = fail_once
+        job = jobs.enqueue(source)
+        worker = IngestionWorker(
+            jobs,
+            pipeline,
+            poll_interval=0.01,
+            max_attempts=2,
+            retry_base_delay=0,
+            retry_max_delay=0,
+        )
+        worker.start()
+        deadline = time.monotonic() + 3
+        current = jobs.get(job.id)
+        while (
+            current.status not in {"succeeded", "failed"}
+            and time.monotonic() < deadline
+        ):
+            time.sleep(0.01)
+            current = jobs.get(job.id)
+        assert worker.stop(timeout=1)
+        assert current.status == "succeeded"
+        assert current.attempts == 2
+        assert calls[0] == 2

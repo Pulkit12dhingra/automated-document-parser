@@ -1,6 +1,4 @@
-## Unreleased
-
-### Added
+- Add an offline end-to-end ingestion, extraction, indexing, retrieval and SQLite queue benchmark with percentile and memory reporting.
 - Harden GitHub Actions permissions, pin workflow actions, add CodeQL analysis and Dependabot update automation.
 - Add bounded per-client API rate limiting, structured security audit events, response security headers, and configurable CLI limits.
 - Add an opt-in Prometheus and Grafana Compose profile with provisioned operational dashboards, alert rules and persistent monitoring data.
@@ -22,6 +20,10 @@ All notable changes to this project are documented here.
 ## [0.2.0] - Unreleased
 
 ### Added
+- Make documentation-site GA4 tracking opt-in and consent-gated, with analytics-free local/PR builds and privacy documentation.
+- Add a typed, dependency-free synchronous Python client for job lifecycle operations and retrieval search.
+- Add an offline, license-safe document intelligence evaluation corpus and quality metrics for text, classification, entities and schema extraction.
+- Add durable ingestion idempotency keys, retry classification and jittered exponential backoff with configurable worker policy.
 - Add local-first SQLite backup and restore commands using SQLite online backup, SHA-256 manifests, integrity validation, atomic staging and configurable retention.
 - End-to-end document ingestion orchestration with configurable normalization, optional PII redaction, classification, entity/schema extraction, structure-aware chunking, embeddings and vector indexing.
 - Sequential batch ingestion with per-source failure reporting and stage-level timing metrics.

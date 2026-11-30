@@ -404,6 +404,21 @@ When configured, all routes except `/healthz` and `/readyz` require the `X-API-K
 
 The HTTP service exposes /healthz as a lightweight liveness probe, /readyz for job-store, vector-store and active managed-worker readiness, and /metrics in Prometheus text exposition format. Metrics cover HTTP request totals (adp_http_requests_total) and latency histograms (adp_http_request_duration_seconds), accepted ingestion jobs (adp_ingestion_jobs_enqueued_total), durable queue-state counts (adp_ingestion_jobs) and worker running/paused state. The metrics endpoint follows the same API-key authentication policy as other protected API routes. Install the api extra to enable the API and metrics dependencies.
 
+### Python API client
+
+A small synchronous client is included and uses only the Python standard library (no extra SDK dependency):
+
+```python
+from automated_document_parser import ADPClient
+
+client = ADPClient("http://127.0.0.1:8000", api_key="your-api-key")
+job = client.submit_job("/server/documents/invoice.pdf", idempotency_key="invoice-001")
+print(client.get_job(job["id"]))
+print(client.search("invoice total", limit=5))
+```
+
+The document path must exist on the API server under one of its configured `--allowed-root` directories. See [`examples/api_client.py`](examples/api_client.py) for a runnable example.
+
 The CLI emits structured JSON logs to stderr by default. Set `--log-level` to `debug`, `info`, `warning`, `error` or `critical` on `inspect`, `ingest`, `search` and `serve`. API responses include an `X-Request-ID`; a valid caller-supplied ID is preserved, otherwise the service generates one. Request logs carry the request ID; the enqueue event links that request to a job ID, which is then used to correlate the background worker and ingestion-stage logs. Logs include event names, request status/latency, ingestion stage durations and job lifecycle events; document text, request bodies and query strings are not logged by these observability events.
 
 Job states are `queued`, `running`, `succeeded`, `failed` and `cancelled`. Queued jobs can be cancelled; failed jobs can be manually retried; worker pause/resume controls stop new claims without interrupting an active document. The SQLite queue survives restarts, requeues jobs left running by an interrupted worker, and retries failures up to three attempts with bounded exponential backoff. The default worker processes one job at a time. Keep one worker process per jobs database; SQLite is intended for local or modest single-host deployments, not as a distributed queue.

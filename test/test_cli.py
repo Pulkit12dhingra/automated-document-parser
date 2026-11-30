@@ -220,3 +220,25 @@ def test_serve_cli_exposes_rate_limit_configuration():
     assert args.rate_limit_requests == 60
     assert args.rate_limit_window_seconds == 30
     assert args.rate_limit_max_clients == 500
+
+
+def test_serve_cli_exposes_retry_configuration():
+    args = build_parser().parse_args(
+        [
+            "serve",
+            "--allowed-root",
+            ".",
+            "--max-job-attempts",
+            "5",
+            "--retry-base-delay",
+            "2",
+            "--retry-max-delay",
+            "20",
+            "--retry-jitter-fraction",
+            "0.3",
+        ]
+    )
+    assert args.max_job_attempts == 5
+    assert args.retry_base_delay == 2
+    assert args.retry_max_delay == 20
+    assert args.retry_jitter_fraction == 0.3

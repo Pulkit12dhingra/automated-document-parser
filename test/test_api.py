@@ -123,6 +123,34 @@ def test_api_restricts_sources_to_allowed_root_and_regular_files(tmp_path):
         jobs.close()
 
 
+def test_api_idempotency_key_deduplicates_retries(tmp_path):
+    client, root, vectors, jobs = _client(tmp_path, start_worker=False)
+    first_source = root / "first.txt"
+    second_source = root / "second.txt"
+    first_source.write_text("Invoice INV-123", encoding="utf-8")
+    second_source.write_text("Invoice INV-456", encoding="utf-8")
+    try:
+        headers = {"Idempotency-Key": "client-request-001"}
+        first = client.post(
+            "/v1/jobs", json={"source": str(first_source)}, headers=headers
+        )
+        replay = client.post(
+            "/v1/jobs", json={"source": str(first_source)}, headers=headers
+        )
+        conflict = client.post(
+            "/v1/jobs", json={"source": str(second_source)}, headers=headers
+        )
+        assert first.status_code == 202
+        assert replay.status_code == 200
+        assert replay.json()["id"] == first.json()["id"]
+        assert conflict.status_code == 409
+        assert jobs.counts()["queued"] == 1
+    finally:
+        client.close()
+        vectors.close()
+        jobs.close()
+
+
 def test_api_enforces_maximum_file_size(tmp_path):
     client, root, vectors, jobs = _client(tmp_path, max_file_size_bytes=4)
     source = root / "large.txt"

@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import logging
 import math
+import random
+import re
 import sqlite3
 import threading
 import uuid
@@ -44,6 +46,7 @@ class IngestionJob:
     error_type: str | None = None
     error_message: str | None = None
     result: dict[str, Any] | None = None
+    idempotency_key: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-compatible public representation."""
@@ -87,7 +90,8 @@ class SQLiteJobStore:
                 attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
                 error_type TEXT,
                 error_message TEXT,
-                result_json TEXT
+                result_json TEXT,
+                idempotency_key TEXT
             )
             """
         )
@@ -113,18 +117,31 @@ class SQLiteJobStore:
                     attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
                     error_type TEXT,
                     error_message TEXT,
-                    result_json TEXT
+                    result_json TEXT,
+                    idempotency_key TEXT
                 )"""
             )
             self._connection.execute(
                 """INSERT INTO ingestion_jobs
                    SELECT id, source, status, created_at, updated_at, started_at,
                           completed_at, available_at, attempts, error_type,
-                          error_message, result_json
+                          error_message, result_json, NULL
                    FROM ingestion_jobs_legacy"""
             )
             self._connection.execute("DROP TABLE ingestion_jobs_legacy")
             self._connection.commit()
+        columns = {
+            row["name"]
+            for row in self._connection.execute("PRAGMA table_info(ingestion_jobs)")
+        }
+        if "idempotency_key" not in columns:
+            self._connection.execute(
+                "ALTER TABLE ingestion_jobs ADD COLUMN idempotency_key TEXT"
+            )
+        self._connection.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_ingestion_jobs_idempotency "
+            "ON ingestion_jobs(idempotency_key) WHERE idempotency_key IS NOT NULL"
+        )
         self._connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_ingestion_jobs_queue "
             "ON ingestion_jobs(status, available_at, created_at)"
@@ -153,25 +170,66 @@ class SQLiteJobStore:
             error_type=row["error_type"],
             error_message=row["error_message"],
             result=json.loads(row["result_json"]) if row["result_json"] else None,
+            idempotency_key=row["idempotency_key"],
         )
 
-    def enqueue(self, source: str | Path) -> IngestionJob:
-        """Persist a new queued job and return its public record."""
+    def enqueue(
+        self, source: str | Path, *, idempotency_key: str | None = None
+    ) -> IngestionJob:
+        """Persist a new job or return the existing job for an idempotency key."""
+        return self.enqueue_with_status(source, idempotency_key=idempotency_key)[0]
+
+    def enqueue_with_status(
+        self, source: str | Path, *, idempotency_key: str | None = None
+    ) -> tuple[IngestionJob, bool]:
+        """Enqueue atomically and report whether a new job was created."""
         source_text = str(source).strip()
         if not source_text:
             raise ValueError("source must not be empty")
+        if idempotency_key is not None:
+            idempotency_key = idempotency_key.strip()
+            if not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", idempotency_key):
+                raise ValueError("idempotency_key must be 1-128 safe ASCII characters")
         now = _timestamp(_utc_now())
         job_id = str(uuid.uuid4())
         with self._lock:
             self._ensure_open()
-            self._connection.execute(
-                """INSERT INTO ingestion_jobs
-                (id, source, status, created_at, updated_at, available_at)
-                VALUES (?, ?, 'queued', ?, ?, ?)""",
-                (job_id, source_text, now, now, now),
-            )
-            self._connection.commit()
-            return self.get(job_id)  # type: ignore[return-value]
+            try:
+                self._connection.execute("BEGIN IMMEDIATE")
+                if idempotency_key is not None:
+                    row = self._connection.execute(
+                        "SELECT * FROM ingestion_jobs WHERE idempotency_key = ?",
+                        (idempotency_key,),
+                    ).fetchone()
+                    if row is not None:
+                        existing = self._from_row(row)
+                        if existing.source != source_text:
+                            raise ValueError(
+                                "idempotency_key was already used for a different source"
+                            )
+                        self._connection.commit()
+                        return existing, False  # type: ignore[return-value]
+                self._connection.execute(
+                    """INSERT INTO ingestion_jobs
+                    (id, source, status, created_at, updated_at, available_at, idempotency_key)
+                    VALUES (?, ?, 'queued', ?, ?, ?, ?)""",
+                    (job_id, source_text, now, now, now, idempotency_key),
+                )
+                self._connection.commit()
+                return self.get(job_id), True  # type: ignore[return-value]
+            except Exception:
+                self._connection.rollback()
+                raise
+
+    def get_by_idempotency_key(self, idempotency_key: str) -> IngestionJob | None:
+        """Return the durable job associated with an idempotency key."""
+        with self._lock:
+            self._ensure_open()
+            row = self._connection.execute(
+                "SELECT * FROM ingestion_jobs WHERE idempotency_key = ?",
+                (idempotency_key,),
+            ).fetchone()
+            return self._from_row(row)
 
     def get(self, job_id: str) -> IngestionJob | None:
         """Return a job by ID, or ``None`` when it does not exist."""
@@ -357,6 +415,7 @@ class SQLiteJobStore:
                 (now, now, job_id),
             )
             if cursor.rowcount != 1:
+                self._connection.rollback()
                 raise ValueError("only queued jobs can be cancelled")
             self._connection.commit()
             return self.get(job_id)  # type: ignore[return-value]
@@ -375,6 +434,7 @@ class SQLiteJobStore:
                 (now, now, job_id),
             )
             if cursor.rowcount != 1:
+                self._connection.rollback()
                 raise ValueError("only failed jobs can be retried")
             self._connection.commit()
             return self.get(job_id)  # type: ignore[return-value]
@@ -413,6 +473,14 @@ class IngestionWorker:
         max_attempts: int = 3,
         retry_base_delay: float = 1.0,
         retry_max_delay: float = 30.0,
+        retry_jitter_fraction: float = 0.2,
+        retryable_exceptions: tuple[type[Exception], ...] = (
+            TimeoutError,
+            ConnectionError,
+            OSError,
+            sqlite3.OperationalError,
+        ),
+        random_uniform: Callable[[float, float], float] | None = None,
         source_validator: Callable[[str], str | Path] | None = None,
     ) -> None:
         if not math.isfinite(poll_interval) or poll_interval <= 0:
@@ -432,12 +500,27 @@ class IngestionWorker:
             raise ValueError(
                 "retry delays must be finite, non-negative and max >= base"
             )
+        if (
+            isinstance(retry_jitter_fraction, bool)
+            or not isinstance(retry_jitter_fraction, (int, float))
+            or not math.isfinite(retry_jitter_fraction)
+            or not 0 <= retry_jitter_fraction <= 1
+        ):
+            raise ValueError("retry_jitter_fraction must be between 0 and 1")
+        if not isinstance(retryable_exceptions, tuple) or any(
+            not isinstance(item, type) or not issubclass(item, Exception)
+            for item in retryable_exceptions
+        ):
+            raise TypeError("retryable_exceptions must be a tuple of Exception types")
         self.job_store = job_store
         self.pipeline = pipeline
         self.poll_interval = poll_interval
         self.max_attempts = max_attempts
         self.retry_base_delay = retry_base_delay
         self.retry_max_delay = retry_max_delay
+        self.retry_jitter_fraction = float(retry_jitter_fraction)
+        self.retryable_exceptions = retryable_exceptions
+        self.random_uniform = random_uniform or random.uniform
         self.source_validator = source_validator
         self.pipeline_lock = threading.RLock()
         self._stop_event = threading.Event()
@@ -492,6 +575,26 @@ class IngestionWorker:
     def resume(self) -> None:
         """Resume claiming queued work."""
         self._pause_event.clear()
+
+    def _retry_delay(self, attempts: int) -> float:
+        """Return capped exponential backoff with bounded multiplicative jitter."""
+        base = min(
+            self.retry_base_delay * (2 ** max(attempts - 1, 0)),
+            self.retry_max_delay,
+        )
+        if base == 0 or self.retry_jitter_fraction == 0:
+            return base
+        fraction = self.retry_jitter_fraction
+        jittered = base * self.random_uniform(1 - fraction, 1 + fraction)
+        return min(self.retry_max_delay, max(0.0, jittered))
+
+    def _is_retryable(self, error: Exception) -> bool:
+        """Avoid retrying invalid inputs and missing/forbidden local files."""
+        if isinstance(
+            error, (FileNotFoundError, PermissionError, ValueError, TypeError)
+        ):
+            return False
+        return isinstance(error, self.retryable_exceptions)
 
     def _run(self) -> None:
         while not self._stop_event.is_set():
@@ -557,10 +660,9 @@ class IngestionWorker:
                     self._last_error = None
                     self._last_completed_at = _timestamp(_utc_now())
             except Exception as exc:
-                delay = min(
-                    self.retry_base_delay * (2 ** max(job.attempts - 1, 0)),
-                    self.retry_max_delay,
-                )
+                retryable = self._is_retryable(exc)
+                delay = self._retry_delay(job.attempts) if retryable else 0.0
+                attempt_limit = self.max_attempts if retryable else job.attempts
                 with correlation_context(job.id):
                     logger.exception(
                         "Ingestion job failed",
@@ -570,6 +672,7 @@ class IngestionWorker:
                             "attempt": job.attempts,
                             "error_type": type(exc).__name__,
                             "retry_delay_seconds": delay,
+                            "retryable": retryable,
                         },
                     )
                 try:
@@ -577,7 +680,7 @@ class IngestionWorker:
                         job.id,
                         error_type=type(exc).__name__,
                         error_message=str(exc),
-                        max_attempts=self.max_attempts,
+                        max_attempts=attempt_limit,
                         retry_delay=delay,
                     )
                     with self._state_lock:
