@@ -274,27 +274,28 @@ Redaction creates a separate ``ParsedDocument``. Its audit trail deliberately om
 
 ## Examples and notebooks
 
-Run the complete offline workflow from the repository root:
+The repository now has paired, feature-focused examples: runnable Python
+scripts in `examples/` and guided Jupyter notebooks in `notebook_examples/`.
+Start with the complete offline workflow:
 
 ```bash
 python examples/full_workflow.py
 ```
 
-It creates temporary sample files and a temporary SQLite index, and demonstrates
-compatibility parsing, normalized results, document classification, entity and
-schema extraction, chunking, normalization, duplicate detection, PII redaction,
-batch ingestion, hybrid retrieval and retrieval evaluation. It uses local
-hashing embeddings and requires no API key or model download.
+For the feature-by-feature catalogue, setup notes, optional dependencies and
+the mapping between scripts and notebooks, see [examples/README.md](examples/README.md)
+and [notebook_examples/README.md](notebook_examples/README.md).
 
-- [`examples/full_workflow.py`](examples/full_workflow.py): end-to-end local workflow.
-- [`examples/api_client.py`](examples/api_client.py): submit, inspect, list, cancel and retry jobs, and search through the HTTP API.
-- [`notebook_examples/rag_example.ipynb`](notebook_examples/rag_example.ipynb): complete Jupyter walkthrough covering core processing, retrieval, optional PDF backends, API, backup, monitoring and security.
-- [`notebook_examples/sample_docs/`](notebook_examples/sample_docs/): small sample corpus for notebook experimentation.
+The examples cover parsing and file limits, normalized document models,
+document intelligence and evidence, transformations and PII, chunking,
+embeddings, BM25/hybrid retrieval, SQLite persistence, evaluation, PDF
+backends/OCR, API and client workflows, durable jobs, backup/restore, logging,
+metrics, monitoring, containers, benchmarks and security boundaries.
 
-Install the package in the notebook kernel with `pip install -e .` (or `uv sync`),
-then open `notebook_examples/rag_example.ipynb` from the repository root. Optional
-sections describe extras and integrations that are not required for the offline
-notebook cells.
+All core walkthroughs are designed to run locally without paid services or
+model downloads. Examples that need optional extras, Tesseract, Docker, an API
+server or credentials are clearly labelled and kept separate from the offline
+quick-start path.
 
 ## Documentation
 
