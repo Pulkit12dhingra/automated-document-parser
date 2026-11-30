@@ -229,25 +229,29 @@ def create_app(
         source: str = Field(min_length=1, max_length=4096)
 
     def validate_source(source: str) -> Path:
-        # Canonicalize user input before checking containment; realpath also
-        # resolves symlinks so an allowed-root check cannot be bypassed by one.
+        def is_within_allowed_root(path: str, root: Path) -> bool:
+            normalized_root = os.path.normcase(os.path.normpath(str(root)))
+            normalized_path = os.path.normcase(os.path.normpath(path))
+            root_prefix = os.path.join(normalized_root, "")
+            return normalized_path == normalized_root or normalized_path.startswith(
+                root_prefix
+            )
+
+        # Reject traversal and absolute paths outside configured roots before
+        # resolving them; then repeat the check after realpath to block symlinks.
         candidate = os.path.normpath(os.path.expanduser(source))
+        if not any(is_within_allowed_root(candidate, root) for root in roots):
+            raise HTTPException(
+                status_code=403,
+                detail="Source path is outside the configured allowed roots",
+            )
         try:
             resolved = os.path.realpath(candidate, strict=True)
         except (OSError, RuntimeError) as exc:
             raise HTTPException(
                 status_code=422, detail="Source file does not exist"
             ) from exc
-
-        def is_within_allowed_root(root: Path) -> bool:
-            normalized_root = os.path.normcase(str(root))
-            normalized_source = os.path.normcase(resolved)
-            root_prefix = os.path.join(normalized_root, "")
-            return normalized_source == normalized_root or normalized_source.startswith(
-                root_prefix
-            )
-
-        if not any(is_within_allowed_root(root) for root in roots):
+        if not any(is_within_allowed_root(resolved, root) for root in roots):
             raise HTTPException(
                 status_code=403,
                 detail="Source path is outside the configured allowed roots",
