@@ -378,7 +378,7 @@ Use ``--max-job-attempts``, ``--retry-base-delay``, ``--retry-max-delay`` and
 ``--retry-jitter-fraction`` to tune the worker policy. The optional
 ``Idempotency-Key`` request header is persisted in SQLite; repeated submissions
 with the same key and source return the original job, while reusing a key for a
- different source returns HTTP 409.
+different source returns HTTP 409.
 
 The API exposes these endpoints:
 
