@@ -3,6 +3,7 @@
 import hmac
 import logging
 import math
+import os
 import re
 import time
 import uuid
@@ -228,22 +229,32 @@ def create_app(
         source: str = Field(min_length=1, max_length=4096)
 
     def validate_source(source: str) -> Path:
-        candidate = Path(source).expanduser()
+        # Canonicalize user input before checking containment; realpath also
+        # resolves symlinks so an allowed-root check cannot be bypassed by one.
+        candidate = os.path.expanduser(source)
         try:
-            resolved = candidate.resolve(strict=True)
+            resolved = os.path.realpath(candidate, strict=True)
         except (OSError, RuntimeError) as exc:
             raise HTTPException(
                 status_code=422, detail="Source file does not exist"
             ) from exc
-        if not any(resolved.is_relative_to(root) for root in roots):
+
+        def is_within_allowed_root(root: Path) -> bool:
+            try:
+                return os.path.commonpath((resolved, str(root))) == str(root)
+            except ValueError:
+                return False
+
+        if not any(is_within_allowed_root(root) for root in roots):
             raise HTTPException(
                 status_code=403,
                 detail="Source path is outside the configured allowed roots",
             )
-        if not resolved.is_file():
+        resolved_path = Path(resolved)
+        if not resolved_path.is_file():
             raise HTTPException(status_code=422, detail="Source must be a regular file")
         try:
-            size = resolved.stat().st_size
+            size = resolved_path.stat().st_size
         except OSError as exc:
             raise HTTPException(
                 status_code=422, detail="Source file cannot be accessed"
@@ -253,7 +264,7 @@ def create_app(
                 status_code=413,
                 detail=f"Source exceeds the {max_file_size_bytes}-byte API limit",
             )
-        return resolved
+        return resolved_path
 
     if worker is not None and (
         worker.job_store is not job_store or worker.pipeline is not pipeline
