@@ -3,7 +3,6 @@
 import hmac
 import logging
 import math
-import os
 import re
 import time
 import uuid
@@ -231,61 +230,41 @@ def create_app(
     def validate_source(source: str) -> Path:
         if not source.strip():
             raise HTTPException(status_code=422, detail="Source file does not exist")
-
-        # Reject traversal and absolute paths outside configured roots before
-        # resolving them; then repeat the check after realpath to block symlinks.
-        candidate = os.path.normpath(os.path.expanduser(source))
-        if not any(
-            os.path.normcase(candidate) == os.path.normcase(str(root))
-            or os.path.normcase(candidate).startswith(
-                os.path.join(os.path.normcase(str(root)), "")
-            )
-            for root in roots
-        ):
-            raise HTTPException(
-                status_code=403,
-                detail="Source path is outside the configured allowed roots",
-            )
+        candidate = Path(source).expanduser()
         try:
-            resolved = os.path.realpath(candidate, strict=True)
+            resolved = candidate.resolve(strict=True)
         except (OSError, RuntimeError) as exc:
             raise HTTPException(
                 status_code=422, detail="Source file does not exist"
             ) from exc
-        normalized_resolved = os.path.normcase(os.path.normpath(resolved))
-        is_allowed = False
+
         for root in roots:
-            normalized_root = os.path.normcase(os.path.normpath(str(root)))
-            root_prefix = os.path.join(normalized_root, "")
-            if normalized_resolved == normalized_root or normalized_resolved.startswith(
-                root_prefix
-            ):
-                is_allowed = True
-                break
-        if not is_allowed:
-            raise HTTPException(
-                status_code=403,
-                detail="Source path is outside the configured allowed roots",
-            )
-        resolved_path = Path(resolved)
-        # This path has been canonicalized and confined to an allowed root above.
-        # codeql[py/path-injection]
-        if not resolved_path.is_file():
-            raise HTTPException(status_code=422, detail="Source must be a regular file")
-        try:
-            # This path has been canonicalized and confined to an allowed root above.
-            # codeql[py/path-injection]
-            size = resolved_path.stat().st_size
-        except OSError as exc:
-            raise HTTPException(
-                status_code=422, detail="Source file cannot be accessed"
-            ) from exc
-        if size > max_file_size_bytes:
-            raise HTTPException(
-                status_code=413,
-                detail=f"Source exceeds the {max_file_size_bytes}-byte API limit",
-            )
-        return resolved_path
+            try:
+                # relative_to raises when the canonical path escapes this root.
+                resolved.relative_to(root)
+            except ValueError:
+                continue
+            if not resolved.is_file():
+                raise HTTPException(
+                    status_code=422, detail="Source must be a regular file"
+                )
+            try:
+                size = resolved.stat().st_size
+            except OSError as exc:
+                raise HTTPException(
+                    status_code=422, detail="Source file cannot be accessed"
+                ) from exc
+            if size > max_file_size_bytes:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"Source exceeds the {max_file_size_bytes}-byte API limit",
+                )
+            return resolved
+
+        raise HTTPException(
+            status_code=403,
+            detail="Source path is outside the configured allowed roots",
+        )
 
     if worker is not None and (
         worker.job_store is not job_store or worker.pipeline is not pipeline
