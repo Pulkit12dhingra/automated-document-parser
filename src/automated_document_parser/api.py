@@ -3,6 +3,7 @@
 import hmac
 import logging
 import math
+import os
 import re
 import time
 import uuid
@@ -230,7 +231,22 @@ def create_app(
     def validate_source(source: str) -> Path:
         if not source.strip():
             raise HTTPException(status_code=422, detail="Source file does not exist")
-        candidate = Path(source).expanduser()
+        candidate_text = os.path.normpath(os.path.expanduser(source))
+        for root in roots:
+            normalized_root = os.path.normcase(os.path.normpath(str(root)))
+            normalized_candidate = os.path.normcase(candidate_text)
+            root_prefix = os.path.join(normalized_root, "")
+            if normalized_candidate == normalized_root or normalized_candidate.startswith(
+                root_prefix
+            ):
+                candidate = Path(candidate_text)
+                break
+        else:
+            raise HTTPException(
+                status_code=403,
+                detail="Source path is outside the configured allowed roots",
+            )
+
         try:
             resolved = candidate.resolve(strict=True)
         except (OSError, RuntimeError) as exc:
