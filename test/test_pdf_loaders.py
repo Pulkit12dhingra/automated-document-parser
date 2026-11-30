@@ -382,101 +382,119 @@ class TestPDFPlumberLoader:
 
 
 class TestPyPDFium2Loader:
-    """Test PyPDFium2 loader implementation."""
+    """Test the native PyPDFium2 loader implementation."""
 
     def test_initialization(self):
-        """PyPDFium2Loader initializes correctly."""
         loader = PyPDFium2Loader("test.pdf")
         assert loader.file_path == Path("test.pdf")
 
-    def test_get_install_command(self):
-        """Returns correct install command."""
-        loader = PyPDFium2Loader("test.pdf")
-        cmd = loader.get_install_command()
-        assert "langchain-community" in cmd
-        assert "pypdfium2" in cmd
+    def test_get_install_command_does_not_require_langchain_community(self):
+        command = PyPDFium2Loader("test.pdf").get_install_command()
+        assert "[pdfium]" in command
+        assert "langchain-community" not in command
 
-    @patch("langchain_community.document_loaders.PyPDFium2Loader")
-    def test_load_success(self, mock_pypdfium2_loader):
-        """Successfully loads PDF with PyPDFium2."""
-        mock_loader_instance = Mock()
-        mock_loader_instance.load.return_value = [Document(page_content="Content")]
-        mock_pypdfium2_loader.return_value = mock_loader_instance
+    def test_load_success_without_langchain_community(self):
+        pages = []
+        for content in ("Page 1", "Page 2"):
+            text_page = Mock()
+            text_page.get_text_range.return_value = content
+            page = Mock()
+            page.get_textpage.return_value = text_page
+            page.get_size.return_value = (612, 792)
+            pages.append((page, text_page))
 
-        loader = PyPDFium2Loader("test.pdf")
-        docs = loader.load()
+        pdf = Mock()
+        pdf.__len__ = Mock(return_value=2)
+        pdf.__getitem__ = Mock(side_effect=[item[0] for item in pages])
+        pdf.get_metadata_dict.return_value = {"Title": "Test PDF"}
+        pdfium = Mock()
+        pdfium.PdfDocument.return_value = pdf
 
-        assert len(docs) == 1
-        mock_pypdfium2_loader.assert_called_once_with("test.pdf")
+        with patch.dict("sys.modules", {"pypdfium2": pdfium}):
+            docs = PyPDFium2Loader("test.pdf").load()
 
-    @patch("langchain_community.document_loaders.PyPDFium2Loader")
-    def test_load_import_error(self, mock_pypdfium2_loader):
-        """Handles ImportError gracefully."""
-        mock_pypdfium2_loader.side_effect = ImportError("No module")
+        assert [doc.page_content for doc in docs] == ["Page 1", "Page 2"]
+        assert docs[0].metadata["page"] == 0
+        assert docs[1].metadata["page_number"] == 1
+        assert docs[0].metadata["total_pages"] == 2
+        assert docs[0].metadata["pdf_metadata"]["Title"] == "Test PDF"
+        assert docs[0].metadata["page_width"] == 612.0
+        assert docs[0].metadata["extraction_method"] == "pypdfium2"
+        pdfium.PdfDocument.assert_called_once_with("test.pdf", password=None)
+        pdf.close.assert_called_once()
+        for page, text_page in pages:
+            page.close.assert_called_once()
+            text_page.close.assert_called_once()
 
-        loader = PyPDFium2Loader("test.pdf")
-        with pytest.raises(ImportError) as exc_info:
-            loader.load()
+    def test_load_import_error_has_optional_extra(self):
+        with (
+            patch.dict("sys.modules", {"pypdfium2": None}),
+            pytest.raises(ImportError, match=r"\[pdfium\]"),
+        ):
+            PyPDFium2Loader("test.pdf").load()
 
-        assert "langchain-community and pypdfium2 are required" in str(exc_info.value)
-
-    @patch("langchain_community.document_loaders.PyPDFium2Loader")
-    def test_load_runtime_error(self, mock_pypdfium2_loader):
-        """Handles runtime errors gracefully."""
-        mock_pypdfium2_loader.side_effect = RuntimeError("PDF error")
-
-        loader = PyPDFium2Loader("test.pdf")
-        with pytest.raises(RuntimeError):
-            loader.load()
+    def test_load_runtime_error_is_wrapped(self):
+        pdfium = Mock()
+        pdfium.PdfDocument.side_effect = ValueError("invalid PDF")
+        with (
+            patch.dict("sys.modules", {"pypdfium2": pdfium}),
+            pytest.raises(RuntimeError, match="invalid PDF"),
+        ):
+            PyPDFium2Loader("test.pdf").load()
 
 
 class TestPyMuPDFLoader:
-    """Test PyMuPDF loader implementation."""
+    """Test the native PyMuPDF loader implementation."""
 
     def test_initialization(self):
-        """PyMuPDFLoader initializes correctly."""
         loader = PyMuPDFLoader("test.pdf")
         assert loader.file_path == Path("test.pdf")
 
-    def test_get_install_command(self):
-        """Returns correct install command."""
-        loader = PyMuPDFLoader("test.pdf")
-        cmd = loader.get_install_command()
-        assert "langchain-community" in cmd
-        assert "pymupdf" in cmd
+    def test_get_install_command_does_not_require_langchain_community(self):
+        command = PyMuPDFLoader("test.pdf").get_install_command()
+        assert "pymupdf" in command
+        assert "[pymupdf]" in command
+        assert "langchain-community" not in command
 
-    @patch("langchain_community.document_loaders.PyMuPDFLoader")
-    def test_load_success(self, mock_pymupdf_loader):
-        """Successfully loads PDF with PyMuPDF."""
-        mock_loader_instance = Mock()
-        mock_loader_instance.load.return_value = [Document(page_content="Content")]
-        mock_pymupdf_loader.return_value = mock_loader_instance
+    def test_load_success_without_langchain_community(self):
+        pages = [Mock(), Mock()]
+        pages[0].get_text.return_value = "Page 1"
+        pages[1].get_text.return_value = "Page 2"
+        pdf = Mock()
+        pdf.__iter__ = Mock(return_value=iter(pages))
+        pdf.__len__ = Mock(return_value=2)
+        pdf.metadata = {"title": "Test PDF", "author": None}
+        pymupdf = Mock()
+        pymupdf.open.return_value = pdf
 
-        loader = PyMuPDFLoader("test.pdf")
-        docs = loader.load()
+        with patch.dict("sys.modules", {"pymupdf": pymupdf}):
+            docs = PyMuPDFLoader("test.pdf", sort=True).load()
 
-        assert len(docs) == 1
-        mock_pymupdf_loader.assert_called_once_with("test.pdf")
+        assert [doc.page_content for doc in docs] == ["Page 1", "Page 2"]
+        assert docs[0].metadata["page"] == 0
+        assert docs[1].metadata["page_number"] == 1
+        assert docs[0].metadata["total_pages"] == 2
+        assert docs[0].metadata["pdf_metadata"] == {"title": "Test PDF"}
+        assert docs[0].metadata["extraction_method"] == "pymupdf"
+        pymupdf.open.assert_called_once_with("test.pdf")
+        pages[0].get_text.assert_called_once_with("text", sort=True)
+        pdf.close.assert_called_once()
 
-    @patch("langchain_community.document_loaders.PyMuPDFLoader")
-    def test_load_import_error(self, mock_pymupdf_loader):
-        """Handles ImportError gracefully."""
-        mock_pymupdf_loader.side_effect = ImportError("No module")
+    def test_load_import_error_has_optional_extra(self):
+        with (
+            patch.dict("sys.modules", {"pymupdf": None, "fitz": None}),
+            pytest.raises(ImportError, match=r"\[pymupdf\]"),
+        ):
+            PyMuPDFLoader("test.pdf").load()
 
-        loader = PyMuPDFLoader("test.pdf")
-        with pytest.raises(ImportError) as exc_info:
-            loader.load()
-
-        assert "langchain-community and pymupdf are required" in str(exc_info.value)
-
-    @patch("langchain_community.document_loaders.PyMuPDFLoader")
-    def test_load_runtime_error(self, mock_pymupdf_loader):
-        """Handles runtime errors gracefully."""
-        mock_pymupdf_loader.side_effect = RuntimeError("PDF error")
-
-        loader = PyMuPDFLoader("test.pdf")
-        with pytest.raises(RuntimeError):
-            loader.load()
+    def test_load_runtime_error_is_wrapped(self):
+        pymupdf = Mock()
+        pymupdf.open.side_effect = ValueError("invalid PDF")
+        with (
+            patch.dict("sys.modules", {"pymupdf": pymupdf}),
+            pytest.raises(RuntimeError, match="invalid PDF"),
+        ):
+            PyMuPDFLoader("test.pdf").load()
 
 
 class TestPyMuPDF4LLMLoader:
