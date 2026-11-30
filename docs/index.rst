@@ -16,14 +16,17 @@ Features
 * **Optional Dependencies** - Install OCR, layout-aware PDF extraction, table extraction and AI integrations only when needed
 * **Structured Data Support** - Handle CSV, JSON, and other structured formats
 * **End-to-End Ingestion** - Orchestrate parsing, redaction, intelligence, chunking, embeddings and persistent indexing
-* **Extensible Design** - Easy to add custom loaders
+* **Extensible Design** - Custom loader, embedding, vector-store, tokenizer and reranker protocols
+* **Privacy and Safety** - Resource limits, local PII detection/redaction, API path validation and prompt-injection guidance
+* **Operations** - Durable jobs, structured logs, correlation IDs, metrics, backups, container deployment and optional monitoring
+* **Evaluation** - Retrieval, ingestion/queue and document-intelligence benchmark harnesses
 
 Supported File Types
 ---------------------
 
 **Text Files:**
   - ``.txt`` - Plain text files
-  - ``.md`` - Markdown files
+  - ``.md``, ``.markdown`` - Markdown files
 
 **Structured Data:**
   - ``.csv`` - CSV files with encoding support
@@ -31,7 +34,7 @@ Supported File Types
 
 **Documents:**
   - ``.docx`` - Microsoft Word documents
-  - ``.html`` - HTML files (standard-library extraction)
+  - ``.html``, ``.htm`` - HTML files (standard-library extraction)
 
 **PDF Files (10 methods):**
   - ``pypdf`` - Basic PDF text extraction (default)
@@ -520,6 +523,15 @@ Direct Loader Usage
    csv_loader = CSVFileLoader("data.csv")
    csv_docs = csv_loader.load()
 
+Feature guide
+-------------
+
+The :doc:`feature_guide` provides a complete map of public entry points, supported
+PDF backends, intelligence and transformation features, retrieval adapters,
+CLI/API operations, monitoring and security boundaries. Run the offline example
+with ``python examples/full_workflow.py`` or follow
+``notebook_examples/rag_example.ipynb`` for a guided Jupyter walkthrough.
+
 Contents
 --------
 
@@ -527,6 +539,7 @@ Contents
    :maxdepth: 2
    :caption: API Reference
 
+   feature_guide
    api
    benchmarks
 

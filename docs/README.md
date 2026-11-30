@@ -40,8 +40,18 @@ Documentation Structure
 
 - `conf.py` - Sphinx configuration file
 - `index.rst` - Main documentation homepage
+- `feature_guide.rst` - End-to-end capability guide, optional dependencies and operational boundaries
 - `api.rst` - Complete API reference with autodoc
+- `benchmarks.rst` - Retrieval, ingestion/queue and document-intelligence evaluation
+- `backup_restore.rst` and `monitoring.rst` - Operations guides
 - `_build/` - Generated documentation (not in git)
+
+Runnable examples live in `../examples/`; the complete local workflow is
+`../examples/full_workflow.py`. The Jupyter walkthrough is
+`../notebook_examples/rag_example.ipynb`. Both are designed to be run from the
+repository root after installing the package. The main notebook cells use the
+core package and local hashing embeddings; optional integration sections call
+out the extras or services required.
 
 Makefile Commands
 -----------------

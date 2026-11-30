@@ -11,7 +11,7 @@
 
 
 
-A powerful and automated document parser built with LangChain for intelligent document processing. This library automatically detects file types and uses the appropriate loader to parse documents into LangChain-compatible formats.
+A modular Python toolkit for document parsing, evidence-linked intelligence, privacy-aware transformation and retrieval. It automatically detects supported file types, preserves source provenance, and offers a compatibility API for LangChain applications alongside a normalized API for new integrations.
 
 ## Features
 
@@ -28,12 +28,16 @@ A powerful and automated document parser built with LangChain for intelligent do
 - Optional integrations for OCR, tables and AI workloads
 - Batch processing, explicit error handling and JSON serialisation
 - LangChain-compatible output for existing RAG applications
+- Durable SQLite-backed ingestion jobs, a secured optional HTTP API and a standard-library Python client
+- Structured JSON/human logging, correlation IDs, Prometheus metrics and optional Grafana dashboards
+- Verified SQLite backup/restore, CLI workflows, container deployment and reproducible quality/performance benchmarks
+- File/DOCX resource limits, allowed-root API path validation, request limits and explicit prompt-injection safety guidance
 
 ## Supported File Types
 
 ### Text Files
 - `.txt` - Plain text files
-- `.md` - Markdown files
+- `.md`, `.markdown` - Markdown files
 
 ### Structured Data
 - `.csv` - CSV files with encoding support
@@ -41,7 +45,7 @@ A powerful and automated document parser built with LangChain for intelligent do
 
 ### Documents
 - `.docx` - Microsoft Word documents
-- `.html` - HTML files (standard-library extraction; no HTML extra required)
+- `.html`, `.htm` - HTML files (standard-library extraction; no HTML extra required)
 
 ### PDF Files (10 loading methods)
 - `pypdf` - Basic PDF text extraction (default, no extra dependencies)
@@ -268,9 +272,37 @@ PII detection is local and rule-based. It currently recognizes email addresses, 
 
 Redaction creates a separate ``ParsedDocument``. Its audit trail deliberately omits the original sensitive values, and arbitrary loader metadata is not copied into the redacted output because metadata may itself contain OCR text or PII. Source identity and structural page/layout information are retained. The original input remains unchanged. For production workflows, store the original and redacted artifacts under separate access controls and validate redaction against the rendered output, not only extracted text.
 
+## Examples and notebooks
+
+Run the complete offline workflow from the repository root:
+
+```bash
+python examples/full_workflow.py
+```
+
+It creates temporary sample files and a temporary SQLite index, and demonstrates
+compatibility parsing, normalized results, document classification, entity and
+schema extraction, chunking, normalization, duplicate detection, PII redaction,
+batch ingestion, hybrid retrieval and retrieval evaluation. It uses local
+hashing embeddings and requires no API key or model download.
+
+- [`examples/full_workflow.py`](examples/full_workflow.py): end-to-end local workflow.
+- [`examples/api_client.py`](examples/api_client.py): submit, inspect, list, cancel and retry jobs, and search through the HTTP API.
+- [`notebook_examples/rag_example.ipynb`](notebook_examples/rag_example.ipynb): complete Jupyter walkthrough covering core processing, retrieval, optional PDF backends, API, backup, monitoring and security.
+- [`notebook_examples/sample_docs/`](notebook_examples/sample_docs/): small sample corpus for notebook experimentation.
+
+Install the package in the notebook kernel with `pip install -e .` (or `uv sync`),
+then open `notebook_examples/rag_example.ipynb` from the repository root. Optional
+sections describe extras and integrations that are not required for the offline
+notebook cells.
+
 ## Documentation
 
-Full documentation is available at: https://pulkit12dhingra.github.io/automated-document-parser/
+- **Online documentation:** https://pulkit12dhingra.github.io/automated-document-parser/
+- **Feature guide:** [docs/feature_guide.rst](docs/feature_guide.rst)
+- **API reference:** [docs/api.rst](docs/api.rst)
+- **Benchmarks:** [docs/benchmarks.rst](docs/benchmarks.rst)
+- **Operations:** [backup/restore](docs/backup_restore.rst) and [monitoring](docs/monitoring.rst)
 
 ## Architecture
 
@@ -297,9 +329,15 @@ automated_document_parser/
 ├── core.py                 # Backwards-compatible DocumentParser API
 ├── processor.py            # Recommended DocumentProcessor API
 ├── ingestion.py            # End-to-end ingestion orchestration
-├── models.py                # ParsedDocument and DocumentElement models
-├── intelligence/            # Classification, entities and evidence-linked extraction
-└── transformation/          # Chunking, normalization, deduplication and privacy
+├── models.py               # ParsedDocument and DocumentElement models
+├── intelligence/           # Classification, entities and evidence-linked extraction
+├── transformation/         # Chunking, normalization, deduplication and privacy
+├── retrieval/              # BM25, embeddings, hybrid search, stores and evaluation
+├── api.py / client.py      # Optional HTTP service and standard-library client
+├── jobs.py                 # Durable SQLite jobs and single background worker
+├── backup.py               # Verified SQLite backup and restore
+├── logging_config.py       # Structured logs and correlation IDs
+└── observability.py        # API metrics and runtime health signals
 ```
 
 ## Changelog
@@ -421,7 +459,19 @@ print(client.get_job(job["id"]))
 print(client.search("invoice total", limit=5))
 ```
 
-The document path must exist on the API server under one of its configured `--allowed-root` directories. See [`examples/api_client.py`](examples/api_client.py) for a runnable example.
+The document path must exist on the API server under one of its configured `--allowed-root` directories. The example script covers each client operation:
+
+```bash
+export ADP_API_URL="http://127.0.0.1:8000"
+export ADP_API_KEY="your-api-key"  # omit if the server has no API key configured
+
+python examples/api_client.py submit /server/documents/invoice.pdf --idempotency-key invoice-001
+python examples/api_client.py status JOB_ID
+python examples/api_client.py list --limit 10 --status queued
+python examples/api_client.py search "invoice total" --limit 5
+python examples/api_client.py cancel JOB_ID  # queued jobs only
+python examples/api_client.py retry JOB_ID   # terminal failed jobs only
+```
 
 The CLI emits structured JSON logs to stderr by default. Set `--log-level` to `debug`, `info`, `warning`, `error` or `critical` on `inspect`, `ingest`, `search` and `serve`. API responses include an `X-Request-ID`; a valid caller-supplied ID is preserved, otherwise the service generates one. Request logs carry the request ID; the enqueue event links that request to a job ID, which is then used to correlate the background worker and ingestion-stage logs. Logs include event names, request status/latency, ingestion stage durations and job lifecycle events; document text, request bodies and query strings are not logged by these observability events.
 
@@ -530,7 +580,6 @@ token_chunks = processor.chunk_by_tokens(
 )
 ```
 
-Implement `EmbeddingBackend`, `VectorStore`, or `Reranker` to connect a hosted
 Implement `EmbeddingBackend`, `VectorStore`, or `Reranker` to connect a hosted
 embedding API, a local model, or another vector database. A reranker can be
 passed to `create_retriever`; it receives the query and candidate texts.

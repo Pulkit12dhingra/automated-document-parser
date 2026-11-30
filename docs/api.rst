@@ -207,6 +207,7 @@ Main File Loaders
    :members:
    :undoc-members:
 
+
 File Load Module
 ~~~~~~~~~~~~~~~~
 
@@ -384,6 +385,10 @@ Retrieval
    :undoc-members:
 
 .. automodule:: automated_document_parser.retrieval.evaluation
+   :members:
+   :undoc-members:
+
+.. automodule:: automated_document_parser.retrieval.models
    :members:
    :undoc-members:
 
