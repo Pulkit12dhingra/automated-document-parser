@@ -252,13 +252,17 @@ def create_app(
             raise HTTPException(
                 status_code=422, detail="Source file does not exist"
             ) from exc
-        if not any(
-            os.path.normcase(resolved) == os.path.normcase(str(root))
-            or os.path.normcase(resolved).startswith(
-                os.path.join(os.path.normcase(str(root)), "")
-            )
-            for root in roots
-        ):
+        normalized_resolved = os.path.normcase(os.path.normpath(resolved))
+        is_allowed = False
+        for root in roots:
+            normalized_root = os.path.normcase(os.path.normpath(str(root)))
+            root_prefix = os.path.join(normalized_root, "")
+            if normalized_resolved == normalized_root or normalized_resolved.startswith(
+                root_prefix
+            ):
+                is_allowed = True
+                break
+        if not is_allowed:
             raise HTTPException(
                 status_code=403,
                 detail="Source path is outside the configured allowed roots",
