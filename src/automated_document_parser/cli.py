@@ -238,6 +238,10 @@ def _serve(args: argparse.Namespace) -> int:
             rate_limit_requests=args.rate_limit_requests,
             rate_limit_window_seconds=args.rate_limit_window_seconds,
             rate_limit_max_clients=args.rate_limit_max_clients,
+            max_job_attempts=args.max_job_attempts,
+            retry_base_delay=args.retry_base_delay,
+            retry_max_delay=args.retry_max_delay,
+            retry_jitter_fraction=args.retry_jitter_fraction,
         )
         uvicorn.run(
             app,
@@ -357,6 +361,10 @@ def build_parser() -> argparse.ArgumentParser:
         default=10_000,
         help="Maximum in-memory client entries (default: 10000)",
     )
+    serve_parser.add_argument("--max-job-attempts", type=int, default=3)
+    serve_parser.add_argument("--retry-base-delay", type=float, default=1.0)
+    serve_parser.add_argument("--retry-max-delay", type=float, default=30.0)
+    serve_parser.add_argument("--retry-jitter-fraction", type=float, default=0.2)
     serve_parser.add_argument(
         "--log-level",
         choices=("critical", "error", "warning", "info", "debug"),
@@ -420,6 +428,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error("--rate-limit-window-seconds must be positive")
         if getattr(args, "rate_limit_max_clients", 1) < 1:
             parser.error("--rate-limit-max-clients must be at least 1")
+        if getattr(args, "max_job_attempts", 1) < 1:
+            parser.error("--max-job-attempts must be at least 1")
+        if getattr(args, "retry_base_delay", 0.0) < 0:
+            parser.error("--retry-base-delay must be non-negative")
+        if getattr(args, "retry_max_delay", 0.0) < getattr(
+            args, "retry_base_delay", 0.0
+        ):
+            parser.error("--retry-max-delay must be at least --retry-base-delay")
+        if not 0 <= getattr(args, "retry_jitter_fraction", 0.2) <= 1:
+            parser.error("--retry-jitter-fraction must be between 0 and 1")
         configure_logging(getattr(args, "log_level", "info"))
         return args.handler(args)
     except KeyboardInterrupt:
