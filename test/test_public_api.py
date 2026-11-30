@@ -1,5 +1,6 @@
 """Public API and release metadata contract tests."""
 
+import re
 import tomllib
 from pathlib import Path
 
@@ -20,9 +21,10 @@ def test_imported_package_version_matches_project_metadata():
     assert parser.__version__ == project["project"]["version"]
 
 
-def test_unreleased_changelog_has_a_versioned_release_section():
+def test_changelog_has_a_versioned_release_section():
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert f"## [{parser.__version__}] - Unreleased" in changelog
+    heading = rf"^## \[{re.escape(parser.__version__)}\] - (?:Unreleased|\d{{4}}-\d{{2}}-\d{{2}})$"
+    assert re.search(heading, changelog, re.MULTILINE)
 
 
 def test_api_client_sends_authentication_and_idempotency_headers(monkeypatch):

@@ -1,3 +1,10 @@
+# Changelog
+
+All notable changes to this project are documented here.
+
+## [0.2.0] - 2026-11-30
+
+### Added
 - Add an offline end-to-end ingestion, extraction, indexing, retrieval and SQLite queue benchmark with percentile and memory reporting.
 - Harden GitHub Actions permissions, pin workflow actions, add CodeQL analysis and Dependabot update automation.
 - Add bounded per-client API rate limiting, structured security audit events, response security headers, and configurable CLI limits.
@@ -13,13 +20,8 @@
 - Revalidate allowed source paths and file sizes immediately before background processing to reduce file-replacement and symlink races.
 - Add a durable SQLite job queue with worker recovery, bounded retries, cancellation, manual retry, pause/resume controls and operational counts.
 
-# Changelog
 
-All notable changes to this project are documented here.
 
-## [0.2.0] - Unreleased
-
-### Added
 - Replace LangChain Community wrappers in local PyMuPDF and PDFium backends with native implementations and keep their extras independent.
 - Add human-readable log output alongside JSON, structured secret redaction and CLI log-format selection.
 - Make documentation-site GA4 tracking opt-in and consent-gated, with analytics-free local/PR builds and privacy documentation.
