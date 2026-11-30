@@ -239,14 +239,9 @@ def create_app(
         # realpath follows symlinks, so the containment check also rejects links
         # whose targets escape the configured roots.
         candidate_text = os.path.realpath(os.path.expanduser(source))
-        normalized_candidate = os.path.normcase(candidate_text)
         for root_text in allowed_root_paths:
-            normalized_root = os.path.normcase(root_text)
-            root_prefix = os.path.join(normalized_root, "")
-            if (
-                normalized_candidate == normalized_root
-                or normalized_candidate.startswith(root_prefix)
-            ):
+            root_prefix = os.path.join(root_text, "")
+            if candidate_text == root_text or candidate_text.startswith(root_prefix):
                 candidate = Path(candidate_text)
                 break
         else:
