@@ -1146,9 +1146,9 @@ langchain-unstructured==1.0.1 \
     --hash=sha256:1cdb00b3bccc05daa6f03bc3991b0a76270fd2fc095b358c23bd08c5f0e05f50 \
     --hash=sha256:9b4b832b8fcdef8598ff634ec6fc0e344e6d8fdae854c5727f717d605d28e406
     # via automated-document-parser (pyproject.toml)
-langsmith==0.16.3 \
-    --hash=sha256:2df8fa8250733a449081896f239f071f6c861a59e7c904cfd5e74ca738f2778c \
-    --hash=sha256:d0e269f95686130670259929d00a99e5a1b94f660ba750098c9eab60b97a772a
+langsmith==0.18.0 \
+    --hash=sha256:10def7d947a0003d59ef183df32f3c31ae68e77334a43e1ca5d010405dc39477 \
+    --hash=sha256:60af85be6e2386dcb54f006ef2836e81639e38a6f7ddf7e81a28c06012b6d103
     # via
     #   langchain-classic
     #   langchain-community
