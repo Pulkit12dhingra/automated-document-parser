@@ -1125,9 +1125,9 @@ langchain-community==0.4.2 \
     --hash=sha256:84dd8c5122532394d5b6849a5fc9995ef28e4f77227daeb09f24b3d942e9e466 \
     --hash=sha256:a99308160d53d7e9b5965ee665e5173709914338210089fd5788ad724432c21e
     # via automated-document-parser (pyproject.toml)
-langchain-core==1.8.5 \
-    --hash=sha256:4eb6ee72e5ef130ab0aef0d7dc3ea0f1ab8f974339c271c4c8a8b92f148fcfac \
-    --hash=sha256:f0391367c1058ccec34dc248238415d8fccfa42db1727b937357888ff1da75cb
+langchain-core==1.9.0 \
+    --hash=sha256:125211ca0afd172c460803864c73babf7f0babeb8ebd420818c7869c204fe9a2 \
+    --hash=sha256:610f661d8023cc8f4bdc15a7b28093b389029056f6f52d1379fe9508bcb2ba4b
     # via
     #   automated-document-parser (pyproject.toml)
     #   langchain-classic
